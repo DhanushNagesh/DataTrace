@@ -9,10 +9,11 @@ Next.js dashboard through a small read-only API.
 
 I started it because I was looking at internships and wanted real answers to questions
 like which kinds of roles are hiring, what they pay, and how long postings stay up. Right
-now it covers about 11k open US postings from 76 company boards.
+now it covers about 10,600 open US postings from 75 company boards plus the RemoteOK feed.
+Where every number in this README comes from is in [docs/metrics.md](docs/metrics.md).
 
 The whole thing runs by itself. An EventBridge schedule kicks off a Step Functions run at
-6:00 AM Pacific, and about 4.5 minutes later the dashboard has the new day's data.
+6:00 AM Pacific, and about 5 minutes later the dashboard has the new day's data.
 
 ## The dashboard
 
@@ -29,9 +30,9 @@ Live at **[datatrace-gamma.vercel.app](https://datatrace-gamma.vercel.app/)**.
 ## How it works
 
 ```
-DAILY RUN (6:00 AM Pacific, one Step Functions execution, about 4.5 min)
+DAILY RUN (6:00 AM Pacific, one Step Functions execution, about 5 min)
 
-   76 company boards        ┌──────────┐      ┌──────────┐      ┌──────────────┐
+   75 company boards        ┌──────────┐      ┌──────────┐      ┌──────────────┐
    6 public APIs      ───►  │  ingest  │ ───► │   load   │ ───► │     dbt      │
                             │  Lambda  │      │  Lambda  │      │  Lambda      │
                             │  (zip)   │      │  (zip)   │      │  (container) │
@@ -78,7 +79,7 @@ reload from S3 and run `dbt build` again, so I only keep 1 day of RDS backups.
 | BI | Tableau Public, reading a CSV export |
 | Auth and secrets | IAM database auth, Parameter Store, one IAM role per function |
 | Monitoring | CloudWatch alarms that email me through SNS, AWS Budgets |
-| Tooling | uv, pytest (46 tests), ruff, Docker Compose for local Postgres |
+| Tooling | uv, pytest, ruff, Docker Compose for local Postgres |
 
 ## Data sources
 
@@ -95,7 +96,7 @@ APIs, and I don't scrape LinkedIn or Indeed.
 A few things about the sources that took me a while to figure out:
 
 - **RemoteOK only returns its latest ~100 jobs.** There's no pagination, so every run gets
-  99 rows and around 70 pass the US filter. A flat daily count from RemoteOK doesn't mean
+  99 rows and about 60 pass the US filter. A flat daily count from RemoteOK doesn't mean
   anything about the job market, it's just the API limit. I still keep it since it's the
   only source that isn't an ATS, but I leave it out of `rpt_daily_flow` and its `is_active`
   is null.
@@ -171,7 +172,7 @@ them and keeps only US postings, meaning a US location or remote with no region 
 
 The `rpt_*` tables are small (one row for `rpt_stats`, and tens to a few hundred rows for
 the others), and each one is already shaped like the chart that uses it. So the API can
-just do `select *` instead of aggregating 11k postings on every request. All the heavy work
+just do `select *` instead of aggregating every posting on every request. All the heavy work
 happens once a day in dbt.
 
 `is_active` means the posting showed up in the most recent run that successfully got *its*
@@ -243,7 +244,7 @@ Every script in `infra/` is safe to run more than once.
 `datatrace.lambda_handler.handler` wraps the same `run()` function the CLI uses. It reads
 `DATATRACE_OUT` to know where to write, and you can pass `{"sources": [...]}` to test just a
 few sources. The zip is about 650K (`requests`, the package and `boards.toml`) and runs on
-python3.13 arm64 with 512 MB and a 5 minute timeout. A full run takes around 3.5 minutes,
+python3.13 arm64 with 512 MB and a 10 minute timeout. A full run takes around 3.5 minutes,
 mostly because of the ~2,000 SmartRecruiters detail requests.
 
 ```
@@ -286,11 +287,11 @@ infra/dbt.sh '{"command":["test"]}'
 ```
 
 `int_postings_seen` only parses newly loaded rows, so a change to a staging macro such as
-`is_us_location` needs a full refresh to reach history. That no longer fits in one 900s invoke
-(805s on Oct 22 with ~35 days of raw). `infra/backfill.sh` splits it by `loaded_at`: the first
+`is_us_location` needs a full refresh to reach history. That no longer fits in one 900s invoke: on Oct 22,
+with ~35 days of raw, the `int_postings_seen` build alone took 805s and the invoke 836s. `infra/backfill.sh` splits it by `loaded_at`: the first
 chunk recreates the table up to a date, later chunks merge in the next range, and a normal build
-finishes the rest and rebuilds the marts. A 2 GB Lambda costs ~3 cents for the whole thing, so
-Fargate wasn't worth it: it would need ECR and Logs endpoints or a NAT in the private subnets.
+finishes the rest and rebuilds the marts. The first backfill (Nov 2) took about 4.5 minutes of
+2 GB Lambda, under a cent, so Fargate wasn't worth it: it would need ECR and Logs endpoints or a NAT in the private subnets.
 
 ```
 infra/dbt.sh '{"command":["parse"]}'                  # deploy without building
@@ -351,11 +352,11 @@ infra/pipeline.sh          # create or update, and point the schedule at it
 infra/pipeline.sh run      # start a run right now
 ```
 
-Load and dbt retry twice. Ingest only retries on Lambda service errors, because a single
-failing board is already handled per source and retrying the whole thing would refetch every
-board. The state machine has a 1 hour timeout so a stuck run can't block the next day's.
+Load retries twice on any error. Ingest (twice) and dbt (once) only retry on Lambda service
+errors: a single failing board is already handled per source, so retrying ingest would refetch
+every board, and a dbt build that failed on its own SQL will fail the same way again. The state machine has a 1 hour timeout so a stuck run can't block the next day's.
 
-`infra/alarms.sh [email]` sets up four alarms on the `datatrace-alerts` SNS topic:
+`infra/alarms.sh [email]` sets up five alarms on the `datatrace-alerts` SNS topic:
 
 - `datatrace-ingest-errors`: the ingest Lambda crashed or timed out
 - `datatrace-ingest-source-failures`: a board failed (counted from the logs with a metric
@@ -365,8 +366,10 @@ board. The state machine has a 1 hour timeout so a stuck run can't block the nex
 - `datatrace-pipeline-missed`: no run started in 24 hours, with missing data counted as a
   problem. A failing pipeline is easy to notice, but one that never starts is silent, so
   this is the alarm that catches that.
+- `datatrace-api-flood`: more than 2,000 API requests in an hour, which with Vercel's cache in
+  front means a loop or a scraper, not visitors
 
-CloudWatch only charges after 10 alarms, so these four are free.
+CloudWatch only charges after 10 alarms, so these five are free.
 
 ## API
 
@@ -403,7 +406,8 @@ could turn off the read-only default itself, so the real protection is that it h
 privileges. The read-only setting is just an extra layer.
 
 Routing is done in API Gateway, so any path not in the table is a 404 that never reaches
-the Lambda. The API is throttled to 10 requests/second with a burst of 20, and responses
+the Lambda. The API is throttled to 2 requests/second with a burst of 10 (`/postings` to 1
+with a burst of 5), and responses
 have `cache-control: max-age=300`. CORS doesn't actually protect anything (`curl` ignores
 it), so the real protections are the throttle, the read-only role, bound parameters, and
 limits on `limit`, `offset` and `q`.
@@ -448,12 +452,13 @@ companies you're looking at. Logos are cached for a week.
 
 For the design I used three colors (cream background, near-black text, and one burnt
 orange), Playfair Display for headings, Source Serif for body text and JetBrains Mono for
-labels and numbers, with 1px lines and no rounded corners. It's light mode only, and the
-colors are in `app/globals.css`. Orange is the only accent color. Where a chart compares two
-series, the second one uses a hatch pattern or dashed line instead of a second color, which
-also helps if you're colorblind or printing in black and white. The orange has a 4.84:1
-contrast ratio on the cream background and white text on orange is 5.18:1, so both pass
-WCAG AA. Recharts takes `var(--accent)` directly so the charts didn't need a separate
+labels and numbers, with 1px lines and no rounded corners. Light and dark both follow the OS
+until the header toggle pins one, and the colors are in `app/globals.css`. Orange is the only
+accent color. Where a chart compares two series, the second one uses a hatch pattern or dashed
+line instead of a second color, which also helps if you're colorblind or printing in black and
+white. In light mode the orange has a 4.84:1 contrast ratio on the cream background and white
+text on orange is 5.18:1; in dark mode the lighter orange is 6.73:1 on the dark background, as
+is the dark text on it. All of those pass WCAG AA. Recharts takes `var(--accent)` directly so the charts didn't need a separate
 color config.
 
 To deploy on Vercel, set the Root Directory to `web` and add `DATATRACE_API_URL` for all
@@ -482,8 +487,9 @@ always count as open since its feed can't tell when a job closes.
 
 ## Cost
 
-RDS is the only real cost, at about **$14/month**, plus around $0.25/month for ECR storage.
-Everything else (Lambda, Step Functions, EventBridge, S3, Parameter Store, the four
+RDS is the only real cost, at about **$14/month** at list price, plus about $0.10/month for ECR
+storage.
+Everything else (Lambda, Step Functions, EventBridge, S3, Parameter Store, the five
 CloudWatch alarms, API Gateway at this amount of traffic, and Vercel Hobby) stays in the free
 tier. `infra/budget.sh <email> [limit]` sets up a monthly budget (default $25) with email
 alerts, and the first two AWS Budgets are free.
