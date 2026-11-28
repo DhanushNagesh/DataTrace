@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # One-time setup for the raw landing bucket. Safe to re-run.
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 
 REGION="${AWS_REGION:-$(aws configure get region)}"
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"

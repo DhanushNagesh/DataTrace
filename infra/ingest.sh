@@ -9,6 +9,8 @@
 # gateway and no NAT, so a Lambda inside it cannot reach Greenhouse or any other board. It only
 # needs S3 PutObject, which it gets over the public endpoint with the policy below.
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 cd "$(dirname "$0")/.."
 source infra/lambda_lib.sh

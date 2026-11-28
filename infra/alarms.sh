@@ -2,6 +2,8 @@
 # Email alerts for the daily pipeline. Safe to re-run.
 # Usage: infra/alarms.sh [you@example.com]   (the address is only needed the first time)
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 
 EMAIL="${1-}"
 REGION="${AWS_REGION:-us-east-2}"

@@ -2,6 +2,8 @@
 # Private Postgres instance for the warehouse. Run infra/network.sh first. Safe to re-run.
 # BILLED: db.t4g.micro + 20 GB gp3 is about $14/month from creation until the instance is deleted.
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 
 INSTANCE=datatrace

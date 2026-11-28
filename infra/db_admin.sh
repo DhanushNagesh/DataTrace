@@ -4,6 +4,8 @@
 #   infra/db_admin.sh                                    # applies db_roles.sql
 #   infra/db_admin.sh '{"scripts":["check_roles.sql"]}'  # reports what the roles can do
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 cd "$(dirname "$0")/.."
 source infra/lambda_lib.sh

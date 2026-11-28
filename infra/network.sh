@@ -4,6 +4,8 @@
 # The VPC has no internet gateway, so nothing in it can be reached from, or reach, the internet.
 # RDS can't be made public by a stray setting, and the Lambdas need no NAT.
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 
 tags() { echo "ResourceType=$1,Tags=[{Key=Name,Value=$2},{Key=project,Value=datatrace}]"; }

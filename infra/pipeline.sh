@@ -3,6 +3,8 @@
 # Safe to re-run. Step Functions Standard is free at this volume (~120 of 4,000 monthly
 # state transitions). Pass "run" to start an execution now.
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 cd "$(dirname "$0")/.."
 
