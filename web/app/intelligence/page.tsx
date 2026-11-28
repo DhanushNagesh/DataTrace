@@ -54,7 +54,7 @@ export default async function Dashboard() {
 
       <div className="grid gap-px border border-rule-soft bg-rule-soft sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Open postings" value={count(stats.open_postings)} />
-        <StatTile label="New this week" value={count(stats.new_this_week)} hint="First seen in the last 7 days" />
+        <StatTile label="New this week" value={count(stats.new_this_week)} hint="Posted in the last 7 days" />
         <StatTile label="Companies" value={count(stats.companies)} />
         <StatTile label="Sources" value={count(stats.sources)} hint="Public ATS APIs" />
       </div>
