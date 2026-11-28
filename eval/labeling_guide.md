@@ -155,6 +155,16 @@ title conventions can't leak into the held-out score.
   after the held-out results have been seen, write it in the log below with the date and what
   changed. Every held-out number after that point is optimistic and the doc has to say so.
 
+Scoring, against local Docker Postgres only (the script refuses any other host):
+
+    uv run datatrace-eval score              # dev only; run as often as you like
+    uv run datatrace-eval score --heldout    # adds held-out; run once, when labeling is done
+
+Each `--heldout` run is appended to `eval/heldout_log.csv` with the commit of `dbt/macros`, and
+the report warns in bold when the macros have changed since the first held-out run. Commit that
+log file. `uv run datatrace-eval sample --force` redraws the sample; don't, once labeling has
+started.
+
 ### Held-out log
 
 | Date | Event |

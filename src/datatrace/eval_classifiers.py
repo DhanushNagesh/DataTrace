@@ -15,6 +15,7 @@ not independent and a row-level bootstrap would understate the uncertainty.
 import argparse
 import csv
 import datetime as dt
+import math
 import os
 import random
 import subprocess
@@ -33,6 +34,7 @@ TODO_CSV = EVAL_DIR / "role_labels_todo.csv"
 LABELS_CSV = EVAL_DIR / "role_labels.csv"
 MANIFEST_CSV = EVAL_DIR / "sample_manifest.csv"
 REPORT_MD = ROOT / "docs" / "eval_classifiers.md"
+HELDOUT_LOG = EVAL_DIR / "heldout_log.csv"
 LOCAL_URL = "postgresql://datatrace:datatrace@localhost:5432/datatrace"
 
 SEED = 20261128
@@ -369,12 +371,12 @@ def read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def load_labeled() -> list[dict]:
-    if not LABELS_CSV.exists():
+def load_labeled(path: Path) -> list[dict]:
+    if not path.exists():
         return []
     manifest = {r["eval_id"]: r for r in read_csv(MANIFEST_CSV)}
     rows, errors = [], []
-    for r in read_csv(LABELS_CSV):
+    for r in read_csv(path):
         label = {
             k: (r.get(k) or "").strip().lower()
             for k in ("role_family", "seniority", "is_us", "engineering_subfamily")
@@ -483,11 +485,23 @@ def pct(v):
     return "n/a" if v is None else f"{100 * v:.0f}%"
 
 
-def with_ci(point, ci):
+def wilson(k, n, z=1.96):
+    centre = (k + z * z / 2) / (n + z * z)
+    half = z * math.sqrt(k * (n - k) / n + z * z / 4) / (n + z * z)
+    return centre - half, centre + half
+
+
+def with_ci(point, ci, k=None, n=None):
+    """Point estimate with its CI. When every resample agrees (no misses at all, so the bootstrap
+    interval has zero width) the Wilson interval on the raw counts is shown instead, marked †:
+    5 out of 5 correct is not evidence of 100%."""
     if point is None:
         return "n/a"
     if ci is None:
         return pct(point)
+    if ci[0] == ci[1] and n:
+        lo, hi = wilson(k, n)
+        return f"{pct(point)} ({pct(lo)}–{pct(hi)}†)"
     return f"{pct(point)} ({pct(ci[0])}–{pct(ci[1])})"
 
 
@@ -496,6 +510,7 @@ def metric_table(rows, truth, pred, classes):
     point, ci = stat(rows), bootstrap(rows, stat)
     support = Counter(r[truth] for r in rows)
     predicted = Counter(r[pred] for r in rows)
+    hits = Counter(r[truth] for r in rows if r[truth] == r[pred])
     lines = [
         "| Class | Support (labeled) | Predicted | Precision (95% CI) | Recall (95% CI) |",
         "|---|---:|---:|---|---|",
@@ -505,11 +520,11 @@ def metric_table(rows, truth, pred, classes):
             continue
         lines.append(
             f"| {c} | {support[c]} | {predicted[c]} "
-            f"| {with_ci(point[f'precision:{c}'], ci.get(f'precision:{c}'))} "
-            f"| {with_ci(point[f'recall:{c}'], ci.get(f'recall:{c}'))} |"
+            f"| {with_ci(point[f'precision:{c}'], ci.get(f'precision:{c}'), hits[c], predicted[c])} "
+            f"| {with_ci(point[f'recall:{c}'], ci.get(f'recall:{c}'), hits[c], support[c])} |"
         )
-    acc = with_ci(point["accuracy"], ci.get("accuracy"))
-    return "\n".join(lines), acc
+    acc = with_ci(point["accuracy"], ci.get("accuracy"), sum(hits.values()), len(rows))
+    return "\n".join(lines), acc, point, ci
 
 
 def confusion_table(rows, classes):
@@ -538,9 +553,10 @@ def us_metrics(rows, pred):
 
     point, ci = stat(rows), bootstrap(rows, stat)
     raw = Counter((r["true_us"], bool(r[pred])) for r in rows)
+    tp, fp, fn = raw[(True, True)], raw[(False, True)], raw[(True, False)]
     return (
-        f"{with_ci(point['precision'], ci.get('precision'))} "
-        f"| {with_ci(point['recall'], ci.get('recall'))} "
+        f"{with_ci(point['precision'], ci.get('precision'), tp, tp + fp)} "
+        f"| {with_ci(point['recall'], ci.get('recall'), tp, tp + fn)} "
         f"| {raw[(True, True)]} / {raw[(False, True)]} / {raw[(True, False)]}"
     )
 
@@ -550,7 +566,7 @@ def top_confusions(rows, truth, pred, n=8):
     return misses.most_common(n)
 
 
-def split_section(name, rows, show_examples):
+def split_section(name, rows, show_examples, summary=None):
     role_rows = [r for r in rows if r["slice"] == "us_gate"]
     companies = len({r["company"] for r in rows})
     out = [
@@ -565,7 +581,11 @@ def split_section(name, rows, show_examples):
     if not role_rows:
         return out + ["Nothing labeled in this split yet.", ""]
 
-    table, acc = metric_table(role_rows, "true_role", "pred_role", ROLE_FAMILIES)
+    table, acc, point, ci = metric_table(
+        role_rows, "true_role", "pred_role", ROLE_FAMILIES
+    )
+    if summary is not None:
+        summary.update(point=point, ci=ci, n=len(role_rows))
     out += [
         "### role_family",
         "",
@@ -579,7 +599,7 @@ def split_section(name, rows, show_examples):
         "",
     ]
 
-    table, acc = metric_table(
+    table, acc, _, _ = metric_table(
         role_rows, "true_seniority", "pred_seniority", SENIORITIES
     )
     out += ["### seniority", "", f"Weighted accuracy: **{acc}**", "", table, ""]
@@ -622,22 +642,85 @@ def split_section(name, rows, show_examples):
     return out
 
 
+def precision_note(held):
+    lead = (
+        "- This is a small set. A class with 10 labeled rows and no misses still has a 95% "
+        "interval reaching down to about 72%: it says the bucket is mostly right, not that it "
+        "is perfect. Only engineering, product and overall accuracy have enough rows to quote."
+    )
+    if not held:
+        return lead
+    spans = []
+    for c in ("engineering", "product"):
+        lo_hi = held["ci"].get(f"precision:{c}")
+        if lo_hi:
+            spans.append(
+                f"{c} precision {pct(held['point'][f'precision:{c}'])} "
+                f"({pct(lo_hi[0])}–{pct(lo_hi[1])}, {100 * (lo_hi[1] - lo_hi[0]):.0f} points wide)"
+            )
+    if spans:
+        lead += " On held-out: " + "; ".join(spans) + "."
+    lead += (
+        " Two classifiers whose intervals overlap can't be called different, and a macro change "
+        "that moves a number by less than the interval width hasn't been shown to help."
+    )
+    return lead
+
+
 def macros_commit() -> str:
-    try:
+    def git(*args):
         return subprocess.run(
-            ["git", "log", "-1", "--format=%h %cs", "--", "dbt/macros"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=True,
+            ["git", *args], cwd=ROOT, capture_output=True, text=True, check=True
         ).stdout.strip()
+
+    try:
+        commit = git("log", "-1", "--format=%h", "--", "dbt/macros")
+        dirty = git("status", "--porcelain", "dbt/macros")
+        return commit + ("+uncommitted" if dirty else "")
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
 
 
-def score(conn: psycopg.Connection) -> None:
+def heldout_status(scoring_now: bool, commit: str) -> list[str]:
+    """Logs each held-out scoring and says whether the macros moved after the first one."""
+    log = read_csv(HELDOUT_LOG) if HELDOUT_LOG.exists() else []
+    if scoring_now:
+        log.append(
+            {
+                "date": dt.datetime.now(dt.UTC).date().isoformat(),
+                "macros_commit": commit,
+            }
+        )
+        with HELDOUT_LOG.open("w", newline="") as f:
+            w = csv.DictWriter(f, ["date", "macros_commit"])
+            w.writeheader()
+            w.writerows(log)
+    if not log:
+        return ["Held-out has never been scored."]
+    first = log[0]
+    lines = [
+        (
+            f"Held-out first scored {first['date']} with macros at `{first['macros_commit']}`; "
+            f"scored {len(log)} time(s) in all (`eval/heldout_log.csv`)."
+        )
+    ]
+    if any(e["macros_commit"] != first["macros_commit"] for e in log) or (
+        commit != first["macros_commit"]
+    ):
+        lines.append(
+            "**The macros have changed since held-out was first scored. Held-out numbers from "
+            "after that point are optimistic: the held-out set is no longer unseen.**"
+        )
+    return lines
+
+
+def score(
+    conn: psycopg.Connection, labels: Path, out_path: Path, include_heldout: bool
+) -> None:
     sample_rows = read_csv(MANIFEST_CSV)
-    rows = load_labeled()
+    commit = macros_commit()
+    command = "uv run datatrace-eval score" + (" --heldout" if include_heldout else "")
+    rows = load_labeled(labels)
     if rows:
         predict(conn, rows)
     dev = [r for r in rows if r["split"] == "dev"]
@@ -649,8 +732,8 @@ def score(conn: psycopg.Connection) -> None:
         "# Classifier evaluation",
         "",
         (
-            f"Generated {dt.datetime.now(dt.UTC).date().isoformat()} with `uv run datatrace-eval score` against "
-            f"local Docker Postgres. Macros at commit `{macros_commit()}`. Labeling rules are in "
+            f"Generated {dt.datetime.now(dt.UTC).date().isoformat()} with `{command}` against "
+            f"local Docker Postgres. Macros at commit `{commit}`. Labeling rules are in "
             "[eval/labeling_guide.md](../eval/labeling_guide.md)."
         ),
         "",
@@ -668,6 +751,7 @@ def score(conn: psycopg.Connection) -> None:
         ),
         "",
     ]
+    held = {}
     if not rows:
         out += [
             "No labeled rows yet. Fill `eval/role_labels.csv` (see the guide) and rerun.",
@@ -675,16 +759,28 @@ def score(conn: psycopg.Connection) -> None:
         ]
     else:
         out += split_section("Dev", dev, show_examples=True)
-        out += split_section("Held-out", heldout, show_examples=False)
+        status = heldout_status(include_heldout and bool(heldout), commit)
+        if include_heldout:
+            section = split_section(
+                "Held-out", heldout, show_examples=False, summary=held
+            )
+            out += section[:2] + status + [""] + section[2:]
+        else:
+            out += [
+                "## Held-out",
+                "",
+                *status,
+                "",
+                (
+                    "Not scored in this run. Score it with `--heldout` once labeling is finished, "
+                    "and not again while tuning."
+                ),
+                "",
+            ]
     out += [
         "## Notes",
         "",
-        (
-            "- This is a small set. A class with 10 labeled rows that scores 90% has a CI running "
-            "from roughly 60% to 100%: it says the bucket is mostly right, not that it is 90% right. "
-            "Only engineering, product and the overall accuracy have enough rows for a number worth "
-            "quoting, and even those are good to about ±10 points on held-out."
-        ),
+        precision_note(held),
         (
             "- The held-out split holds about two thirds of the rows. Quote held-out numbers; dev "
             "numbers are what the macros were looked at against, and will flatter them once "
@@ -709,8 +805,8 @@ def score(conn: psycopg.Connection) -> None:
         ),
         "",
     ]
-    REPORT_MD.write_text("\n".join(out))
-    print(f"wrote {REPORT_MD.relative_to(ROOT)} ({len(rows)} labeled rows)")
+    out_path.write_text("\n".join(out))
+    print(f"wrote {out_path} ({len(rows)} labeled rows)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -719,6 +815,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--force", action="store_true", help="overwrite an existing sample"
     )
+    parser.add_argument("--labels", type=Path, default=LABELS_CSV)
+    parser.add_argument("--out", type=Path, default=REPORT_MD)
+    parser.add_argument(
+        "--heldout", action="store_true", help="also score the held-out split (logged)"
+    )
     args = parser.parse_args(argv)
     with connect() as conn:
         if args.command == "sample":
@@ -726,7 +827,7 @@ def main(argv: list[str] | None = None) -> int:
                 sys.exit(f"{TODO_CSV.relative_to(ROOT)} exists; --force redraws it")
             sample(conn)
         else:
-            score(conn)
+            score(conn, args.labels, args.out, args.heldout)
     return 0
 
 
