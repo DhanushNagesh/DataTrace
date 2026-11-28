@@ -7,6 +7,8 @@
   - OTE / on-target ranges are always dropped. Commission, bonus, equity and variable mentions are
     dropped unless the title also says base or "excluding", since "base salary (excluding bonus)"
     is still base pay.
+  - A min below $7.25, the federal minimum hourly wage, is a placeholder (MongoDB posts $0.01,
+    Anthropic and Relativity $1-2), not pay at any interval.
   - A range whose max is more than 4x its min is a typo (Coinbase 152,405 - 179,300,152); the
     widest legitimate range seen is 3x.
   - Several ranges left over are location tiers. Keep the one with the highest max: it doesn't
@@ -49,7 +51,7 @@
             )
         )
     ) ranges
-    where currency = 'USD' and lo > 0 and hi between lo and 4 * lo
+    where currency = 'USD' and lo >= 7.25 and hi between lo and 4 * lo
     order by hi desc, lo desc
     limit 1
 )
