@@ -21,6 +21,7 @@ select
     p.title,
     {{ role_family('p.title', 'p.department') }} as role_family,
     {{ seniority('p.title') }} as seniority,
+    {{ early_career('p.title') }} as early_career,
     p.location,
     p.department,
     p.employment_type,
