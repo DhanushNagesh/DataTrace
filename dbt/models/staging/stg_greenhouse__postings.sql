@@ -21,6 +21,7 @@ parsed as (
         ) #>> '{}' as workplace_type,
         payload->>'absolute_url' as url,
         payload->>'content' as description_html,
+        {{ greenhouse_pay("payload->'pay_input_ranges'") }} as pay,
         (payload->>'first_published')::timestamptz as published_at,
         (payload->>'updated_at')::timestamptz as source_updated_at,
         ingested_at as observed_at,
@@ -47,10 +48,11 @@ select
             and {{ is_us_location('offices') }}
         ) as is_us,
     {{ is_generic_remote('location') }} and not {{ is_us_location('offices') }} as is_remote_anywhere,
-    null::numeric as salary_min,
-    null::numeric as salary_max,
-    null::text as salary_currency,
-    null::text as salary_interval,
+    -- Only rows ingested with pay_transparency=true (from 2026-11-28) carry pay_input_ranges
+    (pay->>'min')::numeric as salary_min,
+    (pay->>'max')::numeric as salary_max,
+    pay->>'currency' as salary_currency,
+    pay->>'interval' as salary_interval,
     url,
     description_html,
     published_at,

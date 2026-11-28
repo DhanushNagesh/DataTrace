@@ -1,5 +1,8 @@
--- Annualised USD salary midpoints by role family. Greenhouse and SmartRecruiters never publish pay,
--- so this describes companies on Ashby, Lever, Rippling and RemoteOK, not the whole sample.
+-- Annualised USD salary midpoints by role family. SmartRecruiters never publishes structured pay,
+-- and about 22 of the 54 Greenhouse boards (Stripe, Lyft, Jane Street...) leave pay_input_ranges
+-- empty and put pay in the description text, so those companies are missing here. Greenhouse
+-- pay is the highest location tier (see greenhouse_pay), which leans high against single-range
+-- sources for postings outside SF/NYC.
 select
     role_family,
     count(*) as n,
