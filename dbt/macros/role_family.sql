@@ -12,6 +12,11 @@
   here too: Finance & Accounting is corporate before "account" can read as sales, and
   "Marketing & Creative" is marketing before "Creative" can read as design.
 
+  Product titles are checked right after the data families, ahead of sales, marketing and design,
+  because their qualifiers say what the product is about, not the job: "Product Manager, Growth"
+  was landing in marketing and "Product Manager, Partnerships" in sales. Bare "PM" stays in its
+  old slot since "4 PM" shows up in shift-work titles.
+
   First match wins throughout. Known cases live in seeds/role_title_cases.csv and are checked by
   tests/assert_role_title_cases.sql. Use \y for word boundaries: \b is a backspace in Postgres.
 
@@ -29,6 +34,8 @@
         when {{ title }} ~* '\ydata analy|\yanalytics\y|business intelligence|\ybi\y|\yinsights\y|\y(product|business|marketing|reporting|quantitative|research|growth|strategy) analyst'
             and {{ title }} !~* 'engineering manager|software engineer|account partner|analyst relations'
             then 'data_analytics'
+        when {{ title }} ~* 'product (manager|lead|owner|director|management)|\yhead of product\y(?! (marketing|communications|design))|\ygroup product|\yproduct interns?\y'
+            then 'product'
         when {{ title }} ~* 'restaurant|personal train|\ycoach\y|barista|bartender|line cook|\yspa\y|massage|pilates|\yyoga\y|\ybarre\y|group fitness|housekeep|lifeguard|front desk|locker room|membership advisor|club manager'
             then 'hospitality_fitness'
         when {{ title }} ~* 'clinical|clinician|\ynurse|\ynp/pa\y|physician|patient|medical (assistant|director|group)|pharmac|dental|care coordinator|health coach|\y(physical|occupational|respiratory) therapist'
@@ -39,9 +46,9 @@
             then 'marketing'
         when {{ title }} ~* '\ydesign|\yux\y|\yui\y|researcher, user|user research'
             then 'design'
-        when {{ title }} ~* 'product (manager|lead|owner|director)|\yhead of product|\ygroup product|\ypm\y'
+        when {{ title }} ~* '\ypm\y'
             then 'product'
-        when {{ title }} ~* 'engineer|developer|\ysre\y|devops|architect|programmer|technical staff|\yscientist|technical writer'
+        when {{ title }} ~* 'engineer|developer|software develop|\y(swe|sde|sdet)\y|\ysre\y|devops|architect|programmer|technical staff|\yscientist|technical writer'
             then 'engineering'
         when {{ title }} ~* 'recruit|talent|\ypeople\y|\yhr\y|human resources|account(ant|ing)|financ|\ytax\y|payroll|legal|counsel|attorney|lawyer|paralegal|compliance|audit|executive assistant|administrative assistant|business partner|sourcer|corporate development'
             then 'corporate'

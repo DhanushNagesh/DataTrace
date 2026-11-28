@@ -4,6 +4,8 @@
 #   infra/dbt.sh                              # dbt build
 #   infra/dbt.sh '{"command":["test"]}'       # any command in dbt_handler.ALLOWED
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 cd "$(dirname "$0")/.."
 source infra/lambda_lib.sh

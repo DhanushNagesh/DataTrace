@@ -104,14 +104,17 @@ def postings(conn: psycopg.Connection, params: dict) -> dict:
     # browser can say how many roles matched without a second query.
     rows = conn.execute(
         f"""
-        select posting_key, source, company_name, title, role_family, seniority, work_mode,
-               location, salary_annual_mid_usd, url, published_at, first_seen_at, days_listed,
+        select posting_key, source, company_name, title, role_family, seniority, early_career,
+               work_mode, location, salary_annual_mid_usd, url, published_at, first_seen_at, days_listed,
                count(*) over () as total
         from marts.rpt_postings
         where is_open
           and (%(q)s::text is null or title ilike %(pattern)s or company_name ilike %(pattern)s)
           and (%(role_family)s::text is null or role_family = %(role_family)s)
           and (%(seniority)s::text is null or seniority = %(seniority)s)
+          and (%(early_career)s::text is null
+               or early_career = %(early_career)s
+               or (%(early_career)s = 'any' and early_career is not null))
           and (%(work_mode)s::text is null or work_mode = %(work_mode)s)
           and (%(source)s::text is null or source = %(source)s)
           and (%(company)s::text is null or company_name ilike %(company_pattern)s)
@@ -124,6 +127,8 @@ def postings(conn: psycopg.Connection, params: dict) -> dict:
             "pattern": f"%{q}%",
             "role_family": params.get("role_family"),
             "seniority": params.get("seniority"),
+            # 'any' is every early-career track at once: intern, co-op and new grad
+            "early_career": params.get("early_career"),
             "work_mode": params.get("work_mode"),
             "source": params.get("source"),
             "company": company or None,

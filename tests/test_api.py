@@ -13,15 +13,16 @@ create table marts.rpt_postings (
     posting_key text, source text, company_name text, title text, role_family text,
     seniority text, work_mode text, location text, salary_annual_mid_usd numeric,
     url text, published_at timestamptz, first_seen_at timestamptz, is_open boolean,
-    days_listed numeric, data_as_of timestamptz
+    days_listed numeric, data_as_of timestamptz, early_career text
 );
 insert into marts.rpt_postings values
     ('a', 'lever', 'Acme', 'Data Engineer', 'Data Engineering', 'Mid', 'Remote (US)',
-     'Remote', 150000, 'https://a', '2026-09-16', '2026-09-17', true, 3.0, '2026-09-18'),
+     'Remote', 150000, 'https://a', '2026-09-16', '2026-09-17', true, 3.0, '2026-09-18',
+     'New Grad'),
     ('b', 'greenhouse', 'Beta', 'Account Executive', 'Sales & Success', 'Senior',
-     'On-site / hybrid', 'NYC', 90000, 'https://b', null, '2026-08-01', true, 48.0, '2026-09-18'),
+     'On-site / hybrid', 'NYC', 90000, 'https://b', null, '2026-08-01', true, 48.0, '2026-09-18', null),
     ('c', 'greenhouse', 'Beta', 'Data Analyst', 'Data Analytics', 'Entry',
-     'On-site / hybrid', 'NYC', null, 'https://c', null, '2026-08-01', false, 48.0, '2026-09-18');
+     'On-site / hybrid', 'NYC', null, 'https://c', null, '2026-08-01', false, 48.0, '2026-09-18', null);
 
 create table marts.rpt_stats (
     open_postings bigint, new_this_week bigint, companies bigint, sources bigint,
@@ -112,6 +113,9 @@ def test_postings_filters_and_excludes_closed(marts):
 def test_postings_filters_on_every_facet(marts):
     for params, expected in [
         ({"seniority": "Mid"}, ["a"]),
+        ({"early_career": "New Grad"}, ["a"]),
+        ({"early_career": "Intern"}, []),
+        ({"early_career": "any"}, ["a"]),
         ({"source": "greenhouse"}, ["b"]),
         ({"company": "acm"}, ["a"]),
         ({"min_salary": "100000"}, ["a"]),

@@ -22,6 +22,8 @@
 #
 # Cost: Lambda at 2 GB is ~$0.0000267/s, so a full backfill (~20 minutes) is about 3 cents.
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 
 FUNCTION=datatrace-dbt

@@ -34,6 +34,14 @@ models:
           - accepted_values:
               arguments:
                 values: [intern, entry, mid, senior, manager, staff_plus, director_plus, unspecified]
+      - name: early_career
+        description: >
+          intern, co_op or new_grad from title keywords, null otherwise. Separate from seniority,
+          whose 'entry' also holds Associate and Level I titles. Pinned by seeds/early_career_cases.csv.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [intern, co_op, new_grad]
       - name: first_seen_at
         description: First ingest run that saw the posting. Not the publish date; bounded below by when ingestion started.
         data_tests: [not_null]
@@ -87,6 +95,8 @@ models:
       - name: seniority_rank
         description: 1 (intern) to 7 (director+), 8 unspecified, for sorting seniority in Tableau.
         data_tests: [not_null]
+      - name: early_career
+        description: Intern, Co-op or New Grad; null for postings that are not early-career.
       - name: salary_annual_mid_usd
         description: >
           Midpoint of the USD pay range, annualised (2,080 hours, 260 days, 52 weeks). Null when the

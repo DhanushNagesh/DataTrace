@@ -5,6 +5,8 @@
 # With no origin the API sends no CORS headers, which is all a Next.js server-side fetch needs.
 # Pass the site's origin once the browser itself calls the API.
 set -euo pipefail
+# Your default profile is a different account; never let a forgotten AWS_PROFILE deploy there
+export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 cd "$(dirname "$0")/.."
 source infra/lambda_lib.sh

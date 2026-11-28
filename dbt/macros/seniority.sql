@@ -9,10 +9,13 @@
   counts when the word is not part of an individual-contributor "<noun> Manager" family: a Product
   Manager or Program Manager manages a surface, not people, and stays unspecified. "Senior Product
   Manager" is excluded here and falls through to 'senior' on the next branch.
+
+  Intern and new-grad detection is delegated to the early_career macro so the two never disagree
+  about whether "Intern Program Manager" is an intern (it is not).
 #}
 {% macro seniority(title) -%}
     case
-        when {{ title }} ~* '\yintern(ship)?\y|\yco-?op\y|apprentice'
+        when {{ early_career(title) }} in ('intern', 'co_op')
             then 'intern'
         when {{ title }} ~* '\y(vp|svp|evp|vice president|chief|director|head of)\y|\yc[teofi]o\y'
             then 'director_plus'
@@ -23,7 +26,8 @@
             then 'staff_plus'
         when {{ title }} ~* '\y(senior|sr\.?)\y|\y(iii|iv)\y'
             then 'senior'
-        when {{ title }} ~* '\y(junior|jr\.?|entry|new grad(uate)?|graduate|early career|associate)\y|\y(i|1)\y'
+        when {{ title }} ~* '\y(junior|jr\.?|entry|graduate|associate)\y|\y(i|1)\y'
+            or {{ early_career(title) }} = 'new_grad'
             then 'entry'
         when {{ title }} ~* '\y(ii|2)\y|mid.?level|intermediate'
             then 'mid'

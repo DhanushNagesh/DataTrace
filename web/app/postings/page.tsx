@@ -5,7 +5,7 @@ import { JobCard } from "@/components/job-card";
 import { Rule } from "@/components/rule";
 import { getPostings, getRoleMix, getStats } from "@/lib/api";
 import { count, dateTime } from "@/lib/format";
-import { MIN_SALARY, PAGE_SIZE, SENIORITIES, SORTS, SOURCES, WORK_MODES } from "@/lib/facets";
+import { EARLY_CAREER, MIN_SALARY, PAGE_SIZE, SENIORITIES, SORTS, SOURCES, WORK_MODES } from "@/lib/facets";
 import { withParams, type Search } from "@/lib/query";
 
 export default async function Postings({ searchParams }: { searchParams: Promise<Search> }) {
@@ -53,7 +53,7 @@ export default async function Postings({ searchParams }: { searchParams: Promise
               className="bg-transparent font-display text-xl outline-none placeholder:text-ink-3"
             />
           </label>
-          {(["role_family", "seniority", "work_mode", "source", "min_salary", "sort"] as const).map(
+          {(["role_family", "seniority", "early_career", "work_mode", "source", "min_salary", "sort"] as const).map(
             (key) =>
               params[key] ? <input key={key} type="hidden" name={key} value={params[key]} /> : null,
           )}
@@ -88,6 +88,20 @@ export default async function Postings({ searchParams }: { searchParams: Promise
               selected={params.seniority === level}
             >
               {level}
+            </FacetOption>
+          ))}
+        </Facet>
+
+        <Facet label="Early career" value={params.early_career && EARLY_CAREER[params.early_career]}>
+          {Object.entries(EARLY_CAREER).map(([key, label]) => (
+            <FacetOption
+              key={key}
+              href={withParams(filters, {
+                early_career: params.early_career === key ? undefined : key,
+              })}
+              selected={params.early_career === key}
+            >
+              {label}
             </FacetOption>
           ))}
         </Facet>

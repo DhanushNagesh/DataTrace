@@ -17,6 +17,13 @@ seeds:
         expected_role_family: text
         expected_seniority: text
 
+  - name: early_career_cases
+    description: Hand-labelled job titles that pin down the early_career macro. Blank expected means null.
+    config:
+      column_types:
+        title: text
+        expected_early_career: text
+
   - name: board_companies
     description: Display names for boards whose API carries no company name (Lever, Ashby). Add a row when adding such a board.
     data_tests:

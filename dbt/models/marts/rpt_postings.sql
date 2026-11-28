@@ -25,6 +25,7 @@ select
     role_family in ('data_engineering', 'data_science_ml', 'data_analytics') as is_data_role,
     {{ seniority_label('seniority') }} as seniority,
     {{ seniority_rank('seniority') }} as seniority_rank,
+    {{ early_career_label('early_career') }} as early_career,
     case
         when is_remote_anywhere then 'Remote (anywhere)'
         when is_remote then 'Remote (US)'
