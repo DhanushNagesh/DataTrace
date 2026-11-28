@@ -3,18 +3,29 @@
 /* Cream paper, near-black ink, one burnt orange. Orange is the only hue in the system: it marks
    the primary measure in every chart and the one action in every control, and nothing else uses
    it. At 4.84:1 on the cream it clears AA for body text, and white on it clears 5.18:1, so it
-   works as a fill and as a foreground. */
+   works as a fill and as a foreground.
+   Dark mode inverts to warm charcoal and lifts the orange so it holds 6.7:1; on-accent flips to
+   the paper colour to keep that ratio. light-dark() picks per the root's color-scheme, which
+   follows the OS until the header toggle pins it with data-theme. */
 :root {
+  color-scheme: light dark;
+  --paper: light-dark(#fbf7ee, #15130e);
+  --paper-2: light-dark(#f2ebdc, #201d16);
+  --ink: light-dark(#17150f, #f1eadb);
+  --ink-2: light-dark(#4a443a, #c9c0ad);
+  --ink-3: light-dark(#6f675b, #9d9483);
+  --rule: light-dark(#17150f, #f1eadb);
+  --rule-soft: light-dark(#ddd4c2, #3b362c);
+  --accent: light-dark(#c2410c, #f07b3f);
+  --on-accent: light-dark(#ffffff, #15130e);
+}
+
+:root[data-theme="light"] {
   color-scheme: light;
-  --paper: #fbf7ee;
-  --paper-2: #f2ebdc;
-  --ink: #17150f;
-  --ink-2: #4a443a;
-  --ink-3: #6f675b;
-  --rule: #17150f;
-  --rule-soft: #ddd4c2;
-  --accent: #c2410c;
-  --on-accent: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @theme inline {

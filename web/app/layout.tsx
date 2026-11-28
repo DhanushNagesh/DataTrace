@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { body, display, mono } from "@/lib/fonts";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +18,14 @@ const NAV = [
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable}`}>
+    <html
+      lang="en"
+      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="font-body antialiased">
         <header className="sticky top-0 z-40 border-b-[3px] border-rule bg-paper">
           <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-8 gap-y-2 px-5 py-3">
@@ -30,9 +39,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 </Link>
               ))}
             </nav>
+            <ThemeToggle className="ml-auto" />
             <a
               href="https://github.com/dhanushnagesh"
-              className="label ml-auto hidden bg-accent px-4 py-2 text-on-accent sm:block"
+              className="label hidden bg-accent px-4 py-2 text-on-accent sm:block"
             >
               The pipeline
             </a>
