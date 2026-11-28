@@ -35,7 +35,10 @@ export function JobCard({ posting }: { posting: Posting }) {
         {isNew(postedAt(posting)) && (
           <span className="label bg-accent px-2 py-1 text-on-accent">New</span>
         )}
-        <span className="label border border-rule px-1.5 py-1">{posting.seniority}</span>
+        {/* Co-op and New Grad say more than the Intern/Entry level they map to */}
+        <span className="label border border-rule px-1.5 py-1">
+          {posting.early_career ?? posting.seniority}
+        </span>
         {posting.salary_annual_mid_usd && (
           <span className="label text-ink-2">{usd(posting.salary_annual_mid_usd)}</span>
         )}

@@ -3,7 +3,7 @@
 // and the throttle sees Vercel's regional IPs rather than every visitor's.
 
 import {
-  MAX_OFFSET, MAX_TEXT_LEN, MIN_SALARY, PAGE_SIZE, ROLE_FAMILIES, SENIORITIES, SORTS, SOURCES,
+  EARLY_CAREER, MAX_OFFSET, MAX_TEXT_LEN, MIN_SALARY, PAGE_SIZE, ROLE_FAMILIES, SENIORITIES, SORTS, SOURCES,
   WORK_MODES,
 } from "@/lib/facets";
 
@@ -69,6 +69,7 @@ export type Posting = {
   title: string;
   role_family: string;
   seniority: string;
+  early_career: string | null;
   work_mode: string;
   location: string | null;
   salary_annual_mid_usd: number | null;
@@ -121,6 +122,7 @@ export type PostingsQuery = {
   company?: string;
   role_family?: string;
   seniority?: string;
+  early_career?: string;
   work_mode?: string;
   source?: string;
   min_salary?: string;
@@ -153,6 +155,7 @@ export const getPostings = (query: PostingsQuery) =>
     company: text(query.company),
     role_family: oneOf(query.role_family, ROLE_FAMILIES),
     seniority: oneOf(query.seniority, SENIORITIES),
+    early_career: oneOf(query.early_career, Object.keys(EARLY_CAREER)),
     work_mode: oneOf(query.work_mode, WORK_MODES),
     source: oneOf(query.source, SOURCES),
     min_salary: oneOf(query.min_salary, MIN_SALARY),

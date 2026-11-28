@@ -1,5 +1,5 @@
 // The only facet values the marts can produce. dbt's role_family_label and seniority_label
-// macros define the first two; keep them in step. Both the postings page and the API client
+// macros define the first two (early_career_label the third); keep them in step. Both the postings page and the API client
 // read these: the page to render the facets, the client to drop anything it didn't render.
 
 export const ROLE_FAMILIES = [
@@ -11,6 +11,15 @@ export const ROLE_FAMILIES = [
 export const SENIORITIES = [
   "Intern", "Entry", "Mid", "Senior", "Manager", "Staff+", "Director+", "Unspecified",
 ];
+
+// dbt's early_career_label values, plus "any" for all three at once. Kept apart from SENIORITIES
+// because Entry also holds Associate and Level I roles that are not new grad.
+export const EARLY_CAREER: Record<string, string> = {
+  any: "Any early career",
+  Intern: "Intern",
+  "Co-op": "Co-op",
+  "New Grad": "New Grad",
+};
 
 export const WORK_MODES = ["Remote (anywhere)", "Remote (US)", "On-site / hybrid"];
 
