@@ -29,3 +29,14 @@ seeds:
     data_tests:
       - unique:
           column_name: "source || ':' || board"
+
+  - name: greenhouse_pay_cases
+    description: Hand-labelled Greenhouse pay_input_ranges arrays, mostly real postings, that pin down the greenhouse_pay macro. Blank expected means null.
+    config:
+      column_types:
+        case_name: text
+        pay_input_ranges: jsonb
+        expected_min: numeric
+        expected_max: numeric
+        expected_currency: text
+        expected_interval: text

@@ -8,7 +8,14 @@ import requests
 from moto import mock_aws
 
 from datatrace import http, writer
-from datatrace.sources import ashby, lever, remoteok, rippling, smartrecruiters
+from datatrace.sources import (
+    ashby,
+    greenhouse,
+    lever,
+    remoteok,
+    rippling,
+    smartrecruiters,
+)
 
 
 def test_remoteok_skips_legal_notice(monkeypatch):
@@ -21,6 +28,20 @@ def test_lever_paginates_until_short_page(monkeypatch):
     pages = {0: [{"id": i} for i in range(100)], 100: [{"id": 100}]}
     monkeypatch.setattr(lever, "get_json", lambda s, url, params: pages[params["skip"]])
     assert len(list(lever.fetch(None, "acme"))) == 101
+
+
+def test_greenhouse_requests_pay_ranges(monkeypatch):
+    calls = []
+
+    def fake_get(s, url, params):
+        calls.append((url, params))
+        return {"jobs": [{"id": 1, "pay_input_ranges": []}]}
+
+    monkeypatch.setattr(greenhouse, "get_json", fake_get)
+    assert list(greenhouse.fetch(None, "acme")) == [{"id": 1, "pay_input_ranges": []}]
+    url, params = calls[0]
+    assert url.endswith("/boards/acme/jobs")
+    assert params == {"content": "true", "pay_transparency": "true"}
 
 
 def test_ashby_yields_jobs(monkeypatch):
