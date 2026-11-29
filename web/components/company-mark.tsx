@@ -7,6 +7,9 @@ export function CompanyMark({ name }: { name: string }) {
   const src = `/logo/${domain || "unknown"}?m=${encodeURIComponent(monogram(name))}`;
 
   return (
+    // The logo route already serves a cached, tiny icon; next/image would add Vercel image
+    // optimisation (billed per source image) to a 40px favicon for no gain
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
       alt=""

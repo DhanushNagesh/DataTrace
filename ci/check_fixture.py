@@ -1,6 +1,6 @@
 """Asserts what tests/fixtures/raw makes known after ci/pipeline.sh has built it.
 
-check_fixture.py snapshot          content hash of every intermediate and mart table, as JSON
+check_fixture.py snapshot          content hash of every table dbt builds (staging incrementals included), as JSON
 check_fixture.py check BEFORE      the fixture assertions, plus "a rerun of dbt build changed nothing"
 """
 
@@ -19,7 +19,7 @@ def snapshot(conn) -> dict:
     tables = conn.execute(
         """
         select table_schema || '.' || table_name as name from information_schema.tables
-        where table_schema in ('intermediate', 'marts') and table_type = 'BASE TABLE'
+        where table_schema in ('staging', 'intermediate', 'marts') and table_type = 'BASE TABLE'
         order by 1
         """
     ).fetchall()
