@@ -10,6 +10,17 @@ datatrace:
       dbname: datatrace
       schema: analytics
       threads: 4
+    # GitHub Actions and ci/pipeline.sh. Reads the standard libpq variables so psql, dbt and the
+    # loader share one set of settings; no default host, so it can't fall through to dev data.
+    ci:
+      type: postgres
+      host: "{{ env_var('PGHOST') }}"
+      port: "{{ env_var('PGPORT', '5432') | as_number }}"
+      user: "{{ env_var('PGUSER') }}"
+      password: "{{ env_var('PGPASSWORD') }}"
+      dbname: "{{ env_var('PGDATABASE') }}"
+      schema: analytics
+      threads: 4
     prod:
       type: postgres
       host: "{{ env_var('DBT_HOST') }}"

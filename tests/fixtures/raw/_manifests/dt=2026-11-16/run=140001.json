@@ -1,0 +1,28 @@
+{
+  "run_ts": "2026-11-16T14:00:01.551707+00:00",
+  "ok": {
+    "ashby/benchling": 15,
+    "greenhouse/affirm": 13,
+    "greenhouse/airbnb": 3,
+    "lever/palantir": 17,
+    "lever/shieldai": 0,
+    "lever/spotify": 2,
+    "remoteok": 9,
+    "rippling/rippling": 20,
+    "smartrecruiters/LinkedIn3": 14,
+    "smartrecruiters/NBCUniversal3": 1
+  },
+  "failed": {},
+  "objects": [
+    "tests/fixtures/raw/source=ashby/dt=2026-11-16/run=140001/benchling.jsonl.gz",
+    "tests/fixtures/raw/source=greenhouse/dt=2026-11-16/run=140001/affirm.jsonl.gz",
+    "tests/fixtures/raw/source=greenhouse/dt=2026-11-16/run=140001/airbnb.jsonl.gz",
+    "tests/fixtures/raw/source=lever/dt=2026-11-16/run=140001/palantir.jsonl.gz",
+    "tests/fixtures/raw/source=lever/dt=2026-11-16/run=140001/shieldai.jsonl.gz",
+    "tests/fixtures/raw/source=lever/dt=2026-11-16/run=140001/spotify.jsonl.gz",
+    "tests/fixtures/raw/source=remoteok/dt=2026-11-16/run=140001/remoteok.jsonl.gz",
+    "tests/fixtures/raw/source=rippling/dt=2026-11-16/run=140001/rippling.jsonl.gz",
+    "tests/fixtures/raw/source=smartrecruiters/dt=2026-11-16/run=140001/LinkedIn3.jsonl.gz",
+    "tests/fixtures/raw/source=smartrecruiters/dt=2026-11-16/run=140001/NBCUniversal3.jsonl.gz"
+  ]
+}

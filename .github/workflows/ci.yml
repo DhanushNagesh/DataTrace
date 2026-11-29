@@ -41,6 +41,41 @@ jobs:
           python-version: "3.13"
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run ruff check src tests
-      - run: uv run ruff format --check src tests
+      - run: uv run ruff check src tests ci
+      - run: uv run ruff format --check src tests ci
       - run: uv run pytest
+
+  # Slim CI (dbt build --select state:modified+ --defer against a prod manifest) is deliberately
+  # not used. It only pays off when a full build is slow, and this one runs on a ~120-posting
+  # fixture in seconds. Getting the prod manifest would mean giving CI read access to AWS, which
+  # this workflow is designed never to have. Full build every time: simpler, nothing to leak.
+  dbt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: datatrace
+          POSTGRES_PASSWORD: datatrace
+          POSTGRES_DB: datatrace
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U datatrace"
+          --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: datatrace
+      PGPASSWORD: datatrace
+      PGDATABASE: datatrace
+      DATABASE_URL: postgresql://datatrace:datatrace@localhost:5432/datatrace
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --locked
+      # Loads both fixture runs one at a time with a dbt build after each, reruns the build to
+      # prove it's idempotent, then asserts what the fixture makes known (ci/check_fixture.py)
+      - run: ci/pipeline.sh
