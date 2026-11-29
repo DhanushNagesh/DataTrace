@@ -104,7 +104,38 @@ def test_rippling_merges_per_location_items(monkeypatch):
     assert list(rippling.fetch(None, "acme")) == [
         {"uuid": "j1", "name": "Eng", "locations": [{"name": "NYC"}, {"name": "SF"}]}
     ]
-    assert len(fetched) == 1
+    assert fetched == ["https://ats.rippling.com/api/v1/board/acme/jobs/j1"]
+
+
+def _rippling_list(monkeypatch, ids):
+    items = [{"id": i, "locations": [{"name": "NYC"}]} for i in ids]
+    monkeypatch.setattr(
+        rippling, "get_json", lambda s, url, params: {"items": items, "totalPages": 1}
+    )
+
+
+def test_rippling_skips_single_closed_posting(monkeypatch):
+    _rippling_list(monkeypatch, ["j1", "j2"])
+    monkeypatch.setattr(rippling, "get_many", lambda s, urls: [None, {"uuid": "j2"}])
+    assert [d["uuid"] for d in rippling.fetch(None, "acme")] == ["j2"]
+
+
+def test_rippling_raises_when_every_detail_404s(monkeypatch):
+    # Nov 17 2026: the list kept returning jobs but every detail call 404'd
+    _rippling_list(monkeypatch, ["j1", "j2"])
+    monkeypatch.setattr(rippling, "get_many", lambda s, urls: [None, None])
+    try:
+        list(rippling.fetch(None, "acme"))
+    except ValueError as exc:
+        assert "all 2 detail fetches" in str(exc)
+        return
+    raise AssertionError("expected ValueError")
+
+
+def test_rippling_empty_board_is_not_an_error(monkeypatch):
+    _rippling_list(monkeypatch, [])
+    monkeypatch.setattr(rippling, "get_many", lambda s, urls: [])
+    assert list(rippling.fetch(None, "acme")) == []
 
 
 class FakeSession:
