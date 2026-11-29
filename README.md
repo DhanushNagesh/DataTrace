@@ -1,5 +1,7 @@
 # DataTrace
 
+[![CI](https://github.com/DhanushNagesh/DataTrace/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DhanushNagesh/DataTrace/actions/workflows/ci.yml)
+
 **[Live site](https://datatrace-gamma.vercel.app/)** · **[Tableau dashboard](https://public.tableau.com/app/profile/dhanush.nagesh/viz/DataTraceUSTechJobPostings/Dashboard1)**
 
 DataTrace is a data pipeline I built to track US software and data job postings. Every
@@ -116,6 +118,8 @@ dbt/               staging and mart models, macros, seeds, tests
 infra/             one shell script per AWS component, all safe to re-run
 web/               Next.js frontend (Vercel's root directory)
 tests/             pytest
+  fixtures/raw/    two real raw runs, 20 postings per source, for CI
+ci/                CI pipeline script, fixture assertions, local API server
 ```
 
 ## Running it locally
@@ -136,7 +140,7 @@ docker compose exec -T postgres psql -U datatrace -d datatrace -v ON_ERROR_STOP=
 ```
 
 Tests use a separate `datatrace_test` database. The loader tests skip if Postgres isn't
-running.
+running, unless `DATATRACE_REQUIRE_DB=1` is set, which turns the skip into a failure.
 
 ```
 uv run pytest
@@ -147,6 +151,35 @@ uv run ruff check src tests
 `~/Desktop`. iCloud marks dotfiles as hidden, Python 3.13+ skips hidden `.pth` files, and
 then the venv quietly stops being able to import `datatrace`. It also syncs `.git`, which
 can corrupt the repo. I learned this the hard way and moved the project to `~/code`.
+
+## CI
+
+GitHub Actions runs three jobs on every pull request and every push to `main`, each against
+a throwaway Postgres 17 container. CI has no AWS credentials and no secrets.
+
+- **python**: ruff lint and format check, then pytest with `DATATRACE_REQUIRE_DB=1`, so the
+  database tests can't pass by skipping.
+- **dbt**: loads [tests/fixtures/raw](tests/fixtures/raw), a real sample of the Nov 16 and
+  Nov 28 runs, one run at a time with a `dbt build` after each, so the incremental models
+  run their incremental branch. It then reruns the build to check that nothing changes, and
+  checks facts the fixture fixes in place (a closed posting is inactive, Greenhouse pay
+  comes from the later run, non-US rows are filtered out, and so on). Regenerate the
+  fixture with `tests/fixtures/build_raw.py`.
+- **web**: typecheck, ESLint, then `next build` with the pages prerendered from the real
+  API handler, served locally by `ci/serve_api.py` as `api_reader` over the fixture
+  warehouse.
+
+Not covered: anything in AWS. CI doesn't package or deploy the Lambdas, doesn't test the
+dbt container image, Step Functions, EventBridge or API Gateway routing, and doesn't call
+the live job board APIs.
+
+To run the dbt and API part locally against a scratch database:
+
+```
+docker compose exec -T postgres createdb -U datatrace datatrace_ci
+PGHOST=localhost PGUSER=datatrace PGPASSWORD=datatrace PGDATABASE=datatrace_ci \
+  DATABASE_URL=postgresql://datatrace:datatrace@localhost:5432/datatrace_ci ci/pipeline.sh
+```
 
 ## The data model (dbt)
 
