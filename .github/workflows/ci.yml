@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A new push to a PR supersedes the run in flight. Runs on main are left to finish so every
+# merge commit gets a result.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# No AWS credentials and no secrets anywhere in this file: every job runs against a throwaway
+# Postgres service container.
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        # Same major version as RDS and docker-compose.yml
+        image: postgres:17
+        env:
+          POSTGRES_USER: datatrace
+          POSTGRES_PASSWORD: datatrace
+          POSTGRES_DB: datatrace
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U datatrace"
+          --health-interval 2s --health-timeout 5s --health-retries 20
+    env:
+      DATATRACE_REQUIRE_DB: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff check src tests
+      - run: uv run ruff format --check src tests
+      - run: uv run pytest
