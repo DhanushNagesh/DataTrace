@@ -1,32 +1,28 @@
--- Role dedup measurement against prod, before the role-grain marts are deployed. Read-only: the
--- dedup_title macro is defined as a pg_temp function, which disappears with the session.
+-- Role dedup measurement against prod, before the role-grain marts are deployed. Read-only.
 --   infra/db_admin.sh '{"scripts":["check_role_dedup.sql"]}'
--- The function body is the compiled macro; regenerate it after changing dbt/macros/dedup_title.sql:
---   cd dbt && uv run dbt compile -q --inline "select {{ dedup_title('t') }}"
-create function pg_temp.dedup_title(t text) returns text language sql immutable as $fn$
-select coalesce(nullif(trim(regexp_replace(regexp_replace(regexp_replace(
+-- One statement because db_admin returns only the first result set. The long regex is the
+-- compiled dedup_title macro; after changing the macro, recompile this file's query with
+-- `dbt compile --inline` using {{ dedup_title('f.title') }} in place of the expression.
+with o as (
+select f.posting_key, f.company_key, c.company_name, f.source, f.role_family, f.title,
+       lower(trim(f.title)) as exact_title, coalesce(nullif(trim(regexp_replace(regexp_replace(regexp_replace(
     regexp_replace(regexp_replace(regexp_replace(regexp_replace(
-        lower(t),
+        lower(f.title),
         '[(\[]?\s*(?:\y(?:r|jr|req(?:uisition)?|job\s*id|id)\s*[-#:]?\s*\d{3,}|#\s*\d{3,}|\y\d{5,})\y\s*[)\]]?', ' ', 'g'),
         '\s*[(\[]\s*\y(?:(?:hybrid\s+)?based\s+in\s+)?(?:remote|hybrid|on-?site|in-?office|anywhere|nationwide|united states(?: of america)?|u\.?s\.?a?\.?|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|bay area|seattle|boston|chicago|austin|los angeles|denver|atlanta|palo alto|mountain view|san jose|san mateo|menlo park|redwood city|sunnyvale|oakland|san diego|miami|dallas|houston|philadelphia|pittsburgh|minneapolis|salt lake city|phoenix|nashville|raleigh|orlando|wichita|new york city|washington,? d\.?c\.?|sf|ny|dc|fort worth|brooklyn)(?:,?\s*(?:al|ak|az|ar|ca|co|ct|de|dc|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)\y)?(?:\s*(?:/|&|\+|,|-|–|—|\yor\y|\yand\y)\s*(?:remote|hybrid|on-?site|in-?office|anywhere|nationwide|united states(?: of america)?|u\.?s\.?a?\.?|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|bay area|seattle|boston|chicago|austin|los angeles|denver|atlanta|palo alto|mountain view|san jose|san mateo|menlo park|redwood city|sunnyvale|oakland|san diego|miami|dallas|houston|philadelphia|pittsburgh|minneapolis|salt lake city|phoenix|nashville|raleigh|orlando|wichita|new york city|washington,? d\.?c\.?|sf|ny|dc|fort worth|brooklyn)(?:,?\s*(?:al|ak|az|ar|ca|co|ct|de|dc|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)\y)?)*(?:\s+(?:area|based|metro))?\s*[)\]]', ' ', 'g'),
         '\s*[-–—,|:/]\s*\y(?:(?:hybrid\s+)?based\s+in\s+)?(?:remote|hybrid|on-?site|in-?office|anywhere|nationwide|united states(?: of america)?|u\.?s\.?a?\.?|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|bay area|seattle|boston|chicago|austin|los angeles|denver|atlanta|palo alto|mountain view|san jose|san mateo|menlo park|redwood city|sunnyvale|oakland|san diego|miami|dallas|houston|philadelphia|pittsburgh|minneapolis|salt lake city|phoenix|nashville|raleigh|orlando|wichita|new york city|washington,? d\.?c\.?|sf|ny|dc|fort worth|brooklyn)(?:,?\s*(?:al|ak|az|ar|ca|co|ct|de|dc|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)\y)?(?:\s*(?:/|&|\+|,|-|–|—|\yor\y|\yand\y)\s*(?:remote|hybrid|on-?site|in-?office|anywhere|nationwide|united states(?: of america)?|u\.?s\.?a?\.?|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|bay area|seattle|boston|chicago|austin|los angeles|denver|atlanta|palo alto|mountain view|san jose|san mateo|menlo park|redwood city|sunnyvale|oakland|san diego|miami|dallas|houston|philadelphia|pittsburgh|minneapolis|salt lake city|phoenix|nashville|raleigh|orlando|wichita|new york city|washington,? d\.?c\.?|sf|ny|dc|fort worth|brooklyn)(?:,?\s*(?:al|ak|az|ar|ca|co|ct|de|dc|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)\y)?)*(?:\s+(?:area|based|metro))?\s*(?=[-–—,|:/(\[]|$)', ' ', 'g'),
         '^\s*\y(?:(?:hybrid\s+)?based\s+in\s+)?(?:remote|hybrid|on-?site|in-?office|anywhere|nationwide|united states(?: of america)?|u\.?s\.?a?\.?|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|bay area|seattle|boston|chicago|austin|los angeles|denver|atlanta|palo alto|mountain view|san jose|san mateo|menlo park|redwood city|sunnyvale|oakland|san diego|miami|dallas|houston|philadelphia|pittsburgh|minneapolis|salt lake city|phoenix|nashville|raleigh|orlando|wichita|new york city|washington,? d\.?c\.?|sf|ny|dc|fort worth|brooklyn)(?:,?\s*(?:al|ak|az|ar|ca|co|ct|de|dc|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)\y)?(?:\s*(?:/|&|\+|,|-|–|—|\yor\y|\yand\y)\s*(?:remote|hybrid|on-?site|in-?office|anywhere|nationwide|united states(?: of america)?|u\.?s\.?a?\.?|alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|texas|utah|vermont|virginia|washington|wisconsin|wyoming|nyc|san francisco|bay area|seattle|boston|chicago|austin|los angeles|denver|atlanta|palo alto|mountain view|san jose|san mateo|menlo park|redwood city|sunnyvale|oakland|san diego|miami|dallas|houston|philadelphia|pittsburgh|minneapolis|salt lake city|phoenix|nashville|raleigh|orlando|wichita|new york city|washington,? d\.?c\.?|sf|ny|dc|fort worth|brooklyn)(?:,?\s*(?:al|ak|az|ar|ca|co|ct|de|dc|fl|ga|hi|id|il|in|ia|ks|ky|la|me|md|ma|mi|mn|ms|mo|mt|ne|nv|nh|nj|nm|ny|nc|nd|oh|ok|or|pa|ri|sc|sd|tn|tx|ut|vt|va|wa|wv|wi|wy)\y)?)*(?:\s+(?:area|based|metro))?\s*[-–—,|:/]\s*', ' '),
     '\s*&\s*', ' and ', 'g'),
     '[-–—,|:/()\[\]._!*"]+', ' ', 'g'),
-    '\s+', ' ', 'g')), ''), lower(trim(t)))
-$fn$;
-
-create temp table o on commit drop as
-select f.posting_key, f.company_key, c.company_name, f.source, f.role_family, f.title,
-       lower(trim(f.title)) as exact_title, pg_temp.dedup_title(f.title) as dedup_title
+    '\s+', ' ', 'g')), ''), lower(trim(f.title))) as dedup_title
 from marts.fct_job_postings f join marts.dim_companies c using (company_key)
-where f.is_active is not false and not f.is_stale;
-
-create temp table pay on commit drop as
+where f.is_active is not false and not f.is_stale
+),
+pay as (
 select md5(o.company_key || o.dedup_title) as role_key, o.role_family, p.salary_annual_mid_usd as s
 from o join marts.rpt_postings p using (posting_key)
-where p.salary_annual_mid_usd is not null;
-
+where p.salary_annual_mid_usd is not null
+)
 select json_build_object(
     'summary', (select json_build_object(
         'open_postings', count(*),

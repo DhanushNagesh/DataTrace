@@ -16,7 +16,12 @@ select
     string_agg(distinct source, ', ' order by source) as sources,
     bool_or(is_remote or is_remote_anywhere) as is_remote,
     bool_or(is_active) as is_active,
-    bool_or({{ is_open_posting() }}) as is_open,
+    -- RemoteOK never reports a close, so its copy of an ATS job would hold the role open after the
+    -- company's own board drops it. When any posting comes from another source, those decide.
+    coalesce(
+        bool_or({{ is_open_posting() }}) filter (where source <> 'remoteok'),
+        bool_or({{ is_open_posting() }})
+    ) as is_open,
     min(published_at) as first_published_at,
     min(first_seen_at) as first_seen_at,
     max(last_seen_at) as last_seen_at,

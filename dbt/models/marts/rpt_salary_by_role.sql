@@ -14,7 +14,7 @@ with priced as (
     from {{ ref('rpt_postings') }} p
     join {{ ref('fct_job_postings') }} f using (posting_key)
     join {{ ref('fct_roles') }} r on r.role_key = f.role_key
-    where p.is_open and p.salary_annual_mid_usd is not null
+    where r.is_open and p.is_open and p.salary_annual_mid_usd is not null
 ),
 
 roles as (

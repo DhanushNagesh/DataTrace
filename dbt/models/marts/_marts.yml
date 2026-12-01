@@ -107,7 +107,10 @@ models:
           Any posting present in its board's latest run. Ignores the staleness cutoff and is null
           for RemoteOK-only roles; use is_open for "currently open".
       - name: is_open
-        description: Any posting open under is_open_posting. The role closes when its last posting closes.
+        description: >
+          Any posting open under is_open_posting, so the role closes when its last posting closes.
+          RemoteOK copies are ignored when the role has a posting from another source, since
+          RemoteOK never reports a close.
         data_tests: [not_null]
       - name: days_listed
         description: From the earliest posting's publish (or first-seen) date to the last time any posting was seen.

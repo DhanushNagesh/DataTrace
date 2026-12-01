@@ -3,12 +3,13 @@
 -- Posting and role counts sit side by side: open_roles counts a req posted in five cities once.
 with roles as (
     select
-        f.role_key,
-        bool_or(p.is_open) as is_open,
+        r.role_key,
+        r.is_open,
         min(coalesce(p.published_at, p.first_seen_at)) as posted_at
     from {{ ref('rpt_postings') }} p
     join {{ ref('fct_job_postings') }} f using (posting_key)
-    group by f.role_key
+    join {{ ref('fct_roles') }} r on r.role_key = f.role_key
+    group by r.role_key, r.is_open
 ),
 
 postings as (

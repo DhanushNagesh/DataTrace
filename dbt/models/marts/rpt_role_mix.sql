@@ -12,7 +12,7 @@ with open_roles as (
         bool_or(p.salary_min is not null) as has_salary
     from {{ ref('fct_roles') }} r
     join {{ ref('fct_job_postings') }} p using (role_key)
-    where {{ is_open_posting('p') }}
+    where r.is_open and {{ is_open_posting('p') }}
     group by r.role_key, r.role_family
 )
 
