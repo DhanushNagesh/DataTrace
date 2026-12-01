@@ -25,6 +25,21 @@ select json_build_object(
             'error', left(last_error, 120)
         ) order by board_name) from marts.rpt_board_health where status <> 'ok'
     ),
+    'history_mart', (
+        select json_build_object(
+            'rows', count(*),
+            'pay_changes', count(*) filter (where pay_changed),
+            'title_changes', count(*) filter (where title_changed)
+        ) from marts.rpt_posting_history
+    ),
+    'postings_pay_changed', (
+        select count(*) from marts.rpt_postings where pay_changed_at is not null and is_open
+    ),
+    -- The history route takes posting_key as one path segment; any of these would break it
+    'keys_unsafe_in_path', (
+        select count(*) from marts.rpt_postings where posting_key ~ '[/%?#\s]'
+    ),
+    'max_key_length', (select max(length(posting_key)) from marts.rpt_postings),
     'board_status_counts', (
         select json_object_agg(status, n)
         from (select status, count(*) as n from marts.rpt_board_health group by 1) s
