@@ -26,6 +26,17 @@ postings (US location *or* remote with no region). `infra/check_pay.sql` (branch
 10,650 on `/stats`. Quote the `/stats` number as the headline; quote the pay numbers as a share
 of the narrower population, which is what they are.
 
+## Role dedup
+
+| Number | Where | Source | Checked |
+|---|---|---|---|
+| Open roles vs open postings | `/stats` → `open_roles`, `open_postings` (not yet on the site) | `marts.rpt_stats`; a role is one company and `dedup_title` (`marts.fct_roles`) | 8,451 roles / 9,757 postings (13.4% collapsed), local data 2026-09-18 |
+| Merge precision | not published | `uv run datatrace-eval-dedup score` over `eval/dedup_labels.csv`: 100 merged pairs (70 exact-title, 30 normalized-only, weighted by stratum) | **pending labels**: sample drawn 2026-11-30, nothing labeled |
+| Missed merges | not published | same command: share of 50 sampled same-company pairs one normalized word apart that are labeled one role, scaled to all 3,149 such pairs. A lower bound: misses further apart than one word aren't sampled | **pending labels** |
+
+`seeds/role_dedup_cases.csv` is regression cases chosen to pin the macro, not a sample; never
+quote its pass rate as accuracy.
+
 ## Boards and sources
 
 | Number | Where | Source | Checked |

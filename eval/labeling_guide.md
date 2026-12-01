@@ -170,3 +170,23 @@ started.
 | Date | Event |
 |---|---|
 | 2026-11-28 | Sample drawn and split. No labels yet, held-out not yet scored. |
+
+## Role dedup pairs (`eval/dedup_labels_todo.csv`)
+
+Separate set, drawn by `uv run datatrace-eval-dedup sample`. Each row is two open postings from
+one company. Copy the file to `eval/dedup_labels.csv` and set `same_role` to `y` or `n`. The file
+doesn't say whether the pipeline merged the pair; `eval/dedup_manifest.csv` does, so don't open it
+until labeling is done.
+
+`y` means one opening process listed more than once: the same title posted per city, per remote
+region, or under a second req number, and cosmetic differences (dash vs comma, "&" vs "and", a
+city or "Remote" tacked on). Label `y` even if the company may hire more than one person into it.
+
+`n` means a candidate would apply to them separately: a different level (II vs III, Senior vs
+none), team or product area, specialization (Backend vs Frontend, iOS vs Android), language
+requirement, shift, or internship cohort. A named sales territory ("East", "Public Sector -
+Federal") is `n`; a territory that is only a city ("Account Executive - Denver") is `y`.
+
+When the titles alone don't settle it, open both URLs. Note anything ambiguous in `notes`.
+
+    uv run datatrace-eval-dedup score
