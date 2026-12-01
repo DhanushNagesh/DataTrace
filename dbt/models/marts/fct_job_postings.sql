@@ -15,6 +15,9 @@ assembled as (
 select
     p.posting_key,
     {{ company_key('p.company') }} as company_key,
+    -- One logical role: the same company and normalized title, whatever city or source it's posted in
+    md5({{ company_key('p.company') }} || {{ dedup_title('p.title') }}) as role_key,
+    {{ dedup_title('p.title') }} as dedup_title,
     p.source,
     p.board,
     p.posting_id,
