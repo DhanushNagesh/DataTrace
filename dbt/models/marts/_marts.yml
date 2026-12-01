@@ -162,6 +162,12 @@ models:
     columns:
       - name: open_postings
         data_tests: [not_null]
+      - name: open_roles
+        description: Open roles in fct_roles. A req posted in five cities is five open_postings and one open role.
+        data_tests: [not_null]
+      - name: new_roles_this_week
+        description: Open roles whose earliest posting was published in the last seven days.
+        data_tests: [not_null]
       - name: new_this_week
         description: >
           Open postings the board published in the last seven days. Counts published_at, not
@@ -172,8 +178,9 @@ models:
 
   - name: rpt_role_mix
     description: >
-      One row per role family: share of all open postings, and how much of that family is remote
-      or shows pay. Backs the role mix dashboard section.
+      One row per role family: share of all open roles, and how much of that family is remote
+      or shows pay, all at role grain (fct_roles). postings is the per-posting count. Backs the
+      role mix dashboard section.
     columns:
       - name: role_family
         description: Display label from the role_family_label macro, matching rpt_postings.
@@ -187,8 +194,9 @@ models:
 
   - name: rpt_seniority_mix
     description: >
-      One row per role family and seniority: pct_of_family is a share of that family, not of all
-      postings. Backs the seniority mix dashboard section.
+      One row per role family and seniority, over open roles: pct_of_family is a share of that
+      family's roles, not of all roles. postings is the per-posting count. Backs the seniority mix
+      dashboard section.
     columns:
       - name: role_family
         description: Display label from the role_family_label macro, matching rpt_postings.
@@ -206,8 +214,9 @@ models:
 
   - name: rpt_salary_by_role
     description: >
-      Annualised USD salary midpoints by role family (p25/median/p75), restricted to role families
-      with at least 20 salaried postings. Only describes companies on Ashby, Lever, Rippling and
+      Annualised USD salary midpoints by role family (p25/median/p75), one data point per open
+      role (the median of its postings' pay tiers), restricted to families with at least 20 priced
+      roles. n counts roles, n_postings the postings behind them. Only describes companies on Ashby, Lever, Rippling and
       RemoteOK, since Greenhouse and SmartRecruiters never publish pay. Backs the salary dashboard section.
     columns:
       - name: role_family
@@ -216,7 +225,8 @@ models:
 
   - name: rpt_time_to_close
     description: >
-      Median and p90 days-listed by role family, over closed postings only. Backs the time-to-close
+      Median and p90 days-listed by role family, over closed roles only: a role closes when its last
+      posting does. closed_postings counts the postings in those roles. Backs the time-to-close
       dashboard section.
     columns:
       - name: role_family
@@ -224,8 +234,9 @@ models:
 
   - name: rpt_daily_flow
     description: >
-      One row per day and role family: open postings (stock), opened/closed (flows), and the
-      week-over-week change in stock. Excludes RemoteOK, whose rolling feed has no true open/close
+      One row per day and role family: open roles (stock), opened/closed roles (flows), and the
+      week-over-week change in open roles, with the same counts per posting in open_postings,
+      opened_postings and closed_postings. Excludes RemoteOK, whose rolling feed has no true open/close
       signal. Backs the daily flow dashboard section.
     columns:
       - name: day
