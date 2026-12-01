@@ -1,6 +1,6 @@
 import { CompanyMark } from "@/components/company-mark";
 import type { Posting } from "@/lib/api";
-import { age, usd } from "@/lib/format";
+import { age, shortDay, usd } from "@/lib/format";
 
 const NEW_DAYS = 7;
 
@@ -41,6 +41,13 @@ export function JobCard({ posting }: { posting: Posting }) {
         </span>
         {posting.salary_annual_mid_usd && (
           <span className="label text-ink-2">{usd(posting.salary_annual_mid_usd)}</span>
+        )}
+        {/* No direction or size: a range collapsing to one figure moves the midpoint without
+            anyone giving a raise, so "+60%" would overstate it */}
+        {posting.pay_changed_at && (
+          <span className="label text-ink-2 underline decoration-dotted underline-offset-2" title="The posted pay range changed after we first saw it">
+            Pay updated {shortDay(posting.pay_changed_at)}
+          </span>
         )}
         <span className="label text-ink-3">{posting.role_family}</span>
       </div>
