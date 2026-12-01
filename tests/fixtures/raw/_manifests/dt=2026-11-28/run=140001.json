@@ -2,8 +2,8 @@
   "run_ts": "2026-11-28T14:00:01.700080+00:00",
   "ok": {
     "ashby/benchling": 19,
-    "greenhouse/affirm": 15,
-    "greenhouse/airbnb": 3,
+    "greenhouse/affirm": 11,
+    "greenhouse/airbnb": 7,
     "lever/palantir": 17,
     "lever/shieldai": 0,
     "lever/spotify": 3,

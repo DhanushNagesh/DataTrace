@@ -46,6 +46,9 @@ def checks(conn) -> list[tuple[str, bool]]:
         posting(conn, c) for c in ("closed", "greenhouse_pay", "swe", "pm")
     )
     opened, multi = posting(conn, "opened"), posting(conn, "multi_location")
+    dup_a, dup_b, near_a, near_b = (
+        posting(conn, c) for c in ("dup_a", "dup_b", "near_a", "near_b")
+    )
     stats = conn.execute("select * from marts.rpt_stats").fetchall()
     raw_vs_staging = one(
         """
@@ -105,6 +108,26 @@ def checks(conn) -> list[tuple[str, bool]]:
         (
             "rpt_stats has one row covering all six sources",
             len(stats) == 1 and stats[0]["sources"] == 6,
+        ),
+        (
+            "same title in two cities collapses to one role",
+            dup_a is not None
+            and dup_b is not None
+            and dup_a["role_key"] == dup_b["role_key"]
+            and one(
+                f"select n_postings from marts.fct_roles where role_key = '{dup_a['role_key']}'"
+            )["n_postings"]
+            >= 2,
+        ),
+        (
+            "titles one level apart stay separate roles",
+            near_a is not None
+            and near_b is not None
+            and near_a["role_key"] != near_b["role_key"],
+        ),
+        (
+            "fewer open roles than open postings",
+            len(stats) == 1 and 0 < stats[0]["open_roles"] < stats[0]["open_postings"],
         ),
         (
             "daily flow records the close",
