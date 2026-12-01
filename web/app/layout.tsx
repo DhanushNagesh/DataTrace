@@ -63,6 +63,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             Functions pipeline: Lambda ingest → S3 → RDS Postgres → dbt → a read-only API behind
             API Gateway. No scraping, no recruiters, no ghost jobs.
           </p>
+          <Link href="/status" className="label mt-4 inline-block text-accent hover:underline">
+            Pipeline status →
+          </Link>
         </footer>
       </body>
     </html>

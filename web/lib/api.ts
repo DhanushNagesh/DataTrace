@@ -73,6 +73,8 @@ export type Posting = {
   work_mode: string;
   location: string | null;
   salary_annual_mid_usd: number | null;
+  // The latest run whose pay range differs from the run before it; null if it never changed
+  pay_changed_at: string | null;
   url: string;
   // When the board says the role went up. first_seen_at is only when our ingest first saw it,
   // which is the same timestamp for every row until the warehouse has a few runs behind it.
@@ -90,7 +92,44 @@ export type PostingsPage = {
   offset: number;
 };
 
-async function get<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
+export type PipelineRun = {
+  run_ts: string;
+  loaded_at: string;
+  boards_attempted: number | null;
+  boards_succeeded: number | null;
+  boards_empty: number | null;
+  boards_failed: number | null;
+  failed_boards: string[] | null;
+  postings_loaded: number;
+  status: "ok" | "partial" | "failed" | "unknown";
+};
+
+export type BoardHealth = {
+  board_name: string;
+  source: string;
+  board: string | null;
+  last_attempted_at: string;
+  last_success_at: string | null;
+  last_nonempty_at: string | null;
+  consecutive_failures: number;
+  last_error: string | null;
+  open_postings: number;
+  status: "ok" | "failing" | "stale" | "not_attempted";
+};
+
+export type PipelineStatus = {
+  latest_run: PipelineRun | null;
+  runs: PipelineRun[];
+  // Only boards that are not ok; board_counts covers all of them
+  boards: BoardHealth[];
+  board_counts: Partial<Record<BoardHealth["status"], number>>;
+};
+
+async function get<T>(
+  path: string,
+  params?: Record<string, string | number | undefined>,
+  revalidate = REVALIDATE,
+): Promise<T> {
   if (!BASE) throw new Error("DATATRACE_API_URL is not set");
 
   const url = new URL(path, BASE);
@@ -98,7 +137,7 @@ async function get<T>(path: string, params?: Record<string, string | number | un
     if (value !== undefined && value !== "") url.searchParams.set(key, String(value));
   }
 
-  const res = await fetch(url, { next: { revalidate: REVALIDATE } });
+  const res = await fetch(url, { next: { revalidate } });
   if (!res.ok) {
     // The Lambda never returns SQL or stack traces, so the body is safe to surface in logs
     throw new Error(`${path} returned ${res.status}: ${await res.text()}`);
@@ -107,6 +146,10 @@ async function get<T>(path: string, params?: Record<string, string | number | un
 }
 
 export const getStats = () => get<Stats>("/stats");
+// A minute, not five: this is the page someone opens right after the 06:00 run to see whether it
+// worked. Matches the max-age the Lambda sends for this route.
+export const STATUS_REVALIDATE = 60;
+export const getStatus = () => get<PipelineStatus>("/status", undefined, STATUS_REVALIDATE);
 export const getRoleMix = () => get<{ role_mix: RoleMix[] }>("/role-mix").then((d) => d.role_mix);
 export const getSeniorityMix = () =>
   get<{ seniority_mix: SeniorityMix[] }>("/seniority-mix").then((d) => d.seniority_mix);
