@@ -23,6 +23,10 @@ class BadRequest(Exception):
     pass
 
 
+class NotFound(Exception):
+    pass
+
+
 def get_conn() -> psycopg.Connection:
     global _conn
     if _conn is None or _conn.closed:
@@ -105,7 +109,8 @@ def postings(conn: psycopg.Connection, params: dict) -> dict:
     rows = conn.execute(
         f"""
         select posting_key, source, company_name, title, role_family, seniority, early_career,
-               work_mode, location, salary_annual_mid_usd, url, published_at, first_seen_at, days_listed,
+               work_mode, location, salary_annual_mid_usd, pay_changed_at, url, published_at,
+               first_seen_at, days_listed,
                count(*) over () as total
         from marts.rpt_postings
         where is_open
@@ -145,6 +150,53 @@ def postings(conn: psycopg.Connection, params: dict) -> dict:
     return {"postings": rows, "total": total, "limit": limit, "offset": offset}
 
 
+def status(conn: psycopg.Connection, params: dict) -> dict:
+    # Every run in the last 30 days for the strip, but only the boards that need attention: the
+    # other ~75 are all 'ok' and would only pad the response.
+    runs = conn.execute(
+        "select * from marts.rpt_pipeline_health order by run_ts"
+    ).fetchall()
+    boards = conn.execute(
+        """
+        select * from marts.rpt_board_health
+        where status <> 'ok'
+        order by consecutive_failures desc, last_success_at nulls first, board_name
+        """
+    ).fetchall()
+    counts = conn.execute(
+        "select status, count(*) as n from marts.rpt_board_health group by status"
+    ).fetchall()
+    return {
+        "latest_run": runs[-1] if runs else None,
+        "runs": runs,
+        "boards": boards,
+        "board_counts": {r["status"]: r["n"] for r in counts},
+    }
+
+
+MAX_KEY_LEN = 200
+
+
+def posting_history(conn: psycopg.Connection, params: dict) -> dict:
+    key = params.get("posting_key") or ""
+    if not key or len(key) > MAX_KEY_LEN:
+        raise BadRequest(f"posting_key must be 1 to {MAX_KEY_LEN} characters")
+    rows = conn.execute(
+        """
+        select version, valid_from, valid_to, last_observed_at, is_current, title, location,
+               salary_min, salary_max, salary_currency, salary_interval, salary_annual_mid_usd,
+               title_changed, pay_changed, location_changed, round(pay_change_pct, 1) as pay_change_pct
+        from marts.rpt_posting_history
+        where posting_key = %s
+        order by version
+        """,
+        (key,),
+    ).fetchall()
+    if not rows:
+        raise NotFound(f"no posting {key}")
+    return {"posting_key": key, "versions": rows}
+
+
 # Keys are API Gateway route keys. Gateway only forwards routes it has configured,
 # so this table and the Gateway routes must list the same endpoints.
 ROUTES = {
@@ -155,7 +207,14 @@ ROUTES = {
     "GET /salary-by-role": mart("rpt_salary_by_role", "median desc"),
     "GET /time-to-close": mart("rpt_time_to_close", "median_days"),
     "GET /daily-flow": mart("rpt_daily_flow", "role_family, day"),
+    "GET /status": status,
+    "GET /postings/{posting_key}/history": posting_history,
 }
+
+# The marts change once a day, so 5 minutes is the default. /status is the page someone opens
+# right after the 06:00 run to see whether it worked, so it gets a minute instead.
+CACHE_SECONDS = {"GET /status": 60}
+DEFAULT_CACHE_SECONDS = 300
 
 
 def to_json(value):
@@ -178,16 +237,23 @@ def response(status: int, body: dict, cache_seconds: int = 0) -> dict:
 
 
 def handler(event, context):
-    route = ROUTES.get(event.get("routeKey"))
+    route_key = event.get("routeKey")
+    route = ROUTES.get(route_key)
     if route is None:
         return response(404, {"error": "not found"})
+    # Path parameters last, so a query string can't override the posting_key in the path
+    params = {
+        **(event.get("queryStringParameters") or {}),
+        **(event.get("pathParameters") or {}),
+    }
     try:
-        # The data only changes once a day, so let browsers and Vercel cache for 5 minutes
-        return response(
-            200, route(get_conn(), event.get("queryStringParameters") or {}), 300
-        )
+        body = route(get_conn(), params)
+        return response(200, body, CACHE_SECONDS.get(route_key, DEFAULT_CACHE_SECONDS))
     except BadRequest as e:
         return response(400, {"error": str(e)})
+    except NotFound as e:
+        # Cached like a hit: a posting missing today stays missing until tomorrow's build
+        return response(404, {"error": str(e)}, DEFAULT_CACHE_SECONDS)
     except Exception:
         # Log the real error, but never return SQL or stack traces to the caller
         log.exception("request failed: %s", event.get("routeKey"))

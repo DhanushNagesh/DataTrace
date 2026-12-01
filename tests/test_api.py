@@ -13,7 +13,7 @@ create table marts.rpt_postings (
     posting_key text, source text, company_name text, title text, role_family text,
     seniority text, work_mode text, location text, salary_annual_mid_usd numeric,
     url text, published_at timestamptz, first_seen_at timestamptz, is_open boolean,
-    days_listed numeric, data_as_of timestamptz, early_career text
+    days_listed numeric, data_as_of timestamptz, early_career text, pay_changed_at timestamptz
 );
 insert into marts.rpt_postings values
     ('a', 'lever', 'Acme', 'Data Engineer', 'Data Engineering', 'Mid', 'Remote (US)',
@@ -68,6 +68,41 @@ create table marts.rpt_daily_flow (
 insert into marts.rpt_daily_flow values
     ('2026-09-18', 'Data Engineering', 103, 4, 1, null),
     ('2026-09-17', 'Data Engineering', 100, 5, 2, 10);
+
+create table marts.rpt_pipeline_health (
+    run_ts timestamptz, loaded_at timestamptz, boards_attempted bigint, boards_succeeded bigint,
+    boards_empty bigint, boards_failed bigint, failed_boards text[], postings_loaded integer,
+    status text
+);
+insert into marts.rpt_pipeline_health values
+    ('2026-09-18 13:00', '2026-09-18 13:05', 3, 2, 0, 1, '{lever/gone}', 40, 'partial'),
+    ('2026-09-17 13:00', '2026-09-17 13:05', 3, 3, 1, 0, '{}', 50, 'ok');
+
+create table marts.rpt_board_health (
+    board_name text, source text, board text, last_attempted_at timestamptz,
+    last_success_at timestamptz, last_nonempty_at timestamptz, consecutive_failures bigint,
+    last_error text, open_postings bigint, status text
+);
+insert into marts.rpt_board_health values
+    ('greenhouse/acme', 'greenhouse', 'acme', '2026-09-18 13:00', '2026-09-18 13:00',
+     '2026-09-18 13:00', 0, null, 20, 'ok'),
+    ('lever/gone', 'lever', 'gone', '2026-09-18 13:00', '2026-09-17 13:00', '2026-09-17 13:00',
+     1, 'HTTP 404', 5, 'failing'),
+    ('ashby/flaky', 'ashby', 'flaky', '2026-09-18 13:00', '2026-09-14 13:00', '2026-09-14 13:00',
+     3, 'timeout', 7, 'stale');
+
+create table marts.rpt_posting_history (
+    posting_key text, version integer, valid_from timestamptz, valid_to timestamptz,
+    last_observed_at timestamptz, is_current boolean, title text, location text,
+    salary_min numeric, salary_max numeric, salary_currency text, salary_interval text,
+    pay_mid numeric, salary_annual_mid_usd numeric, title_changed boolean, pay_changed boolean,
+    location_changed boolean, pay_change_pct numeric
+);
+insert into marts.rpt_posting_history values
+    ('lever:acme:1', 2, '2026-09-18', null, '2026-09-18', true, 'Data Engineer', 'Remote',
+     155000, 185000, 'USD', 'year', 170000, 170000, false, true, false, 6.25),
+    ('lever:acme:1', 1, '2026-09-16', '2026-09-18', '2026-09-17', false, 'Data Engineer',
+     'Remote', 145000, 175000, 'USD', 'year', 160000, 160000, false, false, false, null);
 """
 
 
@@ -81,8 +116,11 @@ def marts(conn, monkeypatch):
     return conn
 
 
-def call(route, params=None):
-    res = api.handler({"routeKey": route, "queryStringParameters": params}, None)
+def call(route, params=None, path=None):
+    res = api.handler(
+        {"routeKey": route, "queryStringParameters": params, "pathParameters": path},
+        None,
+    )
     return res["statusCode"], json.loads(res["body"])
 
 
@@ -236,6 +274,63 @@ def test_mart_routes_are_ordered_for_display(marts):
 
     _, body = call("GET /daily-flow")
     assert [r["day"] for r in body["daily_flow"]] == ["2026-09-17", "2026-09-18"]
+
+
+def test_status_lists_every_run_but_only_boards_needing_attention(marts):
+    status, body = call("GET /status")
+    assert status == 200
+    assert [r["run_ts"][:10] for r in body["runs"]] == ["2026-09-17", "2026-09-18"]
+    assert body["latest_run"]["status"] == "partial"
+    assert body["latest_run"]["failed_boards"] == ["lever/gone"]
+    # Longest outage first; the ok board is only in the counts
+    assert [b["board_name"] for b in body["boards"]] == ["ashby/flaky", "lever/gone"]
+    assert body["board_counts"] == {"ok": 1, "failing": 1, "stale": 1}
+
+
+def test_status_caches_for_less_time_than_the_marts():
+    res = api.response(200, {}, api.CACHE_SECONDS["GET /status"])
+    assert res["headers"]["cache-control"] == "public, max-age=60"
+    assert api.CACHE_SECONDS["GET /status"] < api.DEFAULT_CACHE_SECONDS
+
+
+def test_history_returns_versions_in_order(marts):
+    status, body = call(
+        "GET /postings/{posting_key}/history", path={"posting_key": "lever:acme:1"}
+    )
+    assert status == 200
+    assert [v["version"] for v in body["versions"]] == [1, 2]
+    assert body["versions"][1]["pay_changed"] is True
+    assert body["versions"][1]["pay_change_pct"] == 6.3
+    assert "pay_mid" not in body["versions"][0]
+
+
+def test_history_path_key_beats_query_string(marts):
+    status, _ = call(
+        "GET /postings/{posting_key}/history",
+        params={"posting_key": "lever:acme:1"},
+        path={"posting_key": "lever:acme:missing"},
+    )
+    assert status == 404
+
+
+@pytest.mark.parametrize(
+    "key, expected", [("lever:acme:missing", 404), ("x" * 201, 400), ("", 400)]
+)
+def test_history_rejects_unknown_or_bad_keys(marts, key, expected):
+    status, body = call(
+        "GET /postings/{posting_key}/history", path={"posting_key": key}
+    )
+    assert status == expected
+    assert "error" in body
+
+
+def test_postings_carry_pay_changed_at(marts):
+    marts.execute(
+        "update marts.rpt_postings set pay_changed_at = '2026-09-18' where posting_key = 'a'"
+    )
+    _, body = call("GET /postings")
+    by_key = {p["posting_key"]: p["pay_changed_at"] for p in body["postings"]}
+    assert by_key == {"a": "2026-09-18T00:00:00+00:00", "b": None}
 
 
 def test_unknown_route_is_404():
