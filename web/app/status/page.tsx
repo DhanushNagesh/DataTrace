@@ -8,8 +8,10 @@ import { age, count, dateTime, shortDay } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Pipeline status — DataTrace" };
 
-// Must be a literal for Next to read it; keep in step with STATUS_REVALIDATE in lib/api.ts
-export const revalidate = 60;
+// Rendered per request, because the verdict depends on the time. A cached render would be
+// served to the first visitor after a quiet night still saying "fresh" about a run that never
+// came. The API fetch itself stays cached for STATUS_REVALIDATE, so this costs no extra calls.
+export const dynamic = "force-dynamic";
 
 // Same thresholds as the dbt source freshness check on raw.loaded_runs
 const LATE_HOURS = 26;
@@ -30,12 +32,11 @@ const BOARD_STATUS: Record<BoardHealth["status"], string> = {
 };
 
 export default async function StatusPage() {
-  // Rendered on the server every minute at most, so "now" is the render time, not the reader's.
-  // The ages below can be up to a minute behind, which is what the cache costs.
+  // The data can be up to a minute old (the fetch cache); the clock it's judged against is not
   const now = new Date();
 
   // A status page that 500s during an outage is no use, so an unreachable API is a state to
-  // show rather than an error to throw. A build with the API down still succeeds here.
+  // show rather than an error to throw.
   let status: PipelineStatus | null = null;
   try {
     status = await getStatus();
