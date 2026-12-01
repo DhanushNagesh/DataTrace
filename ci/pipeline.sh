@@ -34,3 +34,5 @@ uv run python ci/check_fixture.py snapshot > "$stage/before.json"
 echo "--- dbt build again (must change nothing)"
 (cd dbt && uv run dbt build --target ci --quiet)
 uv run python ci/check_fixture.py check "$stage/before.json"
+echo "--- dbt source freshness"
+(cd dbt && uv run dbt source freshness --target ci --quiet)
