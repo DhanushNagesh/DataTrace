@@ -258,3 +258,31 @@ models:
     columns:
       - name: role_family
         data_tests: [unique, not_null]
+
+  - name: rpt_pipeline_health
+    description: >
+      One row per ingest run in the 30 days up to the latest: boards attempted, succeeded, empty
+      and failed (with names), and raw postings loaded. Read from the run manifests in
+      raw.loaded_runs, so a failed board is counted rather than inferred from missing rows.
+    columns:
+      - name: run_ts
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ok, partial, failed, unknown]
+
+  - name: rpt_board_health
+    description: >
+      One row per board any run has attempted: last attempt, last success, consecutive failures
+      since then, latest error, and open postings. status is ok, failing, stale (at least
+      var stale_board_failures failures in a row) or not_attempted (dropped from the config).
+    columns:
+      - name: board_name
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ok, failing, stale, not_attempted]

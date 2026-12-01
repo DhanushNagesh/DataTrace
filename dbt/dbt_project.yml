@@ -36,6 +36,10 @@ vars:
   # keeps showing it. See is_stale in fct_job_postings.
   stale_after_days: 365
 
+  # Consecutive failed runs after which rpt_board_health calls a board stale rather than failing.
+  # Daily runs, so 3 is three days without fresh postings from that board.
+  stale_board_failures: 3
+
 data_tests:
   datatrace:
     staging:
