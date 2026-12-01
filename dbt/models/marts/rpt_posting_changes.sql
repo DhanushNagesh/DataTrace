@@ -1,11 +1,8 @@
 -- How often postings are edited after the pipeline first sees them, per role family plus an
 -- 'All' row. Measurement only; nothing on the site reads the repost columns.
 --
--- A pay change needs a range on both sides, in the same currency and interval. Null -> range is
--- not a change: every Greenhouse posting went null -> range on Nov 28 2026 because the ingest
--- started asking for pay_transparency, not because anyone edited a posting. A title change
--- ignores case and surrounding whitespace. Location changes are tracked in int_posting_versions
--- but not counted here; multi-location strings reorder too easily to mean anything.
+-- What counts as a title or pay change is defined once, in rpt_posting_history. Location changes
+-- are flagged there but not counted here; multi-location strings reorder too easily to mean anything.
 --
 -- Shares are of postings seen in at least two runs (pay: priced in at least two runs), since a
 -- posting seen once can't change. They still understate edits on postings already live when
@@ -21,37 +18,10 @@ with postings as (
     from {{ ref('fct_job_postings') }}
 ),
 
-steps as (
-    select
-        v.*,
-        lag(v.title) over w as prev_title,
-        lag(v.salary_min) over w as prev_min,
-        lag(v.salary_max) over w as prev_max,
-        lag(v.salary_currency) over w as prev_currency,
-        lag(v.salary_interval) over w as prev_interval,
-        (coalesce(v.salary_min, v.salary_max) + coalesce(v.salary_max, v.salary_min)) / 2 as mid,
-        (coalesce(lag(v.salary_min) over w, lag(v.salary_max) over w)
-            + coalesce(lag(v.salary_max) over w, lag(v.salary_min) over w)) / 2 as prev_mid
-    from {{ ref('int_posting_versions') }} v
-    join postings using (posting_key)
-    window w as (partition by v.posting_key order by v.version)
-),
-
 changes as (
-    select
-        posting_key,
-        version,
-        valid_from,
-        mid,
-        prev_mid,
-        last_observed_at,
-        version > 1 and lower(btrim(title)) <> lower(btrim(prev_title)) as title_change,
-        version > 1
-            and mid is not null and prev_mid > 0
-            and salary_currency is not distinct from prev_currency
-            and salary_interval is not distinct from prev_interval
-            and (salary_min, salary_max) is distinct from (prev_min, prev_max) as pay_change
-    from steps
+    select h.*
+    from {{ ref('rpt_posting_history') }} h
+    join postings using (posting_key)
 ),
 
 per_posting as (
@@ -62,14 +32,14 @@ per_posting as (
         -- Priced in two different runs: the earliest priced version started before the last
         -- priced observation
         coalesce(
-            max(c.last_observed_at) filter (where c.mid is not null)
-                > min(c.valid_from) filter (where c.mid is not null),
+            max(c.last_observed_at) filter (where c.pay_mid is not null)
+                > min(c.valid_from) filter (where c.pay_mid is not null),
             false
         ) as pay_tracked,
-        bool_or(c.title_change) as title_changed,
-        bool_or(c.pay_change) as pay_changed,
+        bool_or(c.title_changed) as title_changed,
+        bool_or(c.pay_changed) as pay_changed,
         extract(epoch from
-            min(c.valid_from) filter (where c.title_change or c.pay_change) - min(p.posted_at)
+            min(c.valid_from) filter (where c.title_changed or c.pay_changed) - min(p.posted_at)
         ) / 86400 as days_to_first_change
     from postings p
     join changes c using (posting_key)
@@ -79,10 +49,10 @@ per_posting as (
 pay_events as (
     select
         p.role_family,
-        100.0 * (c.mid - c.prev_mid) / c.prev_mid as pct_change
+        c.pay_change_pct as pct_change
     from changes c
     join postings p using (posting_key)
-    where c.pay_change
+    where c.pay_changed
 ),
 
 -- A repost: a role (fct_roles' company + normalized title) whose every posting had dropped off

@@ -167,6 +167,17 @@ def checks(conn) -> list[tuple[str, bool]]:
         ),
         ("a location-only edit is not a title change", changes["title_changed"] == 0),
         (
+            "only the pay edit gets pay_changed_at, dated run 2",
+            [
+                (r["posting_key"], str(r["pay_changed_at"].date()))
+                for r in conn.execute(
+                    "select posting_key, pay_changed_at from marts.rpt_postings"
+                    " where pay_changed_at is not null"
+                ).fetchall()
+            ]
+            == [(CASES["pay_change"], "2026-11-28")],
+        ),
+        (
             "Benchling's reposted Data Engineer counts as a repost",
             changes["reposts"] >= 1,
         ),

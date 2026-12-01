@@ -286,3 +286,22 @@ models:
           - accepted_values:
               arguments:
                 values: [ok, failing, stale, not_attempted]
+
+  - name: rpt_posting_history
+    description: >
+      Every version of every posting in fct_job_postings (one row per posting and version, from
+      int_posting_versions) with flags for what changed from the version before. The one place a
+      title or pay change is defined; rpt_posting_changes and rpt_postings.pay_changed_at read it.
+      Backs GET /postings/{posting_key}/history.
+    columns:
+      - name: posting_key
+        data_tests: [not_null]
+      - name: version
+        data_tests: [not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: pay_change_pct
+        description: Change in the pay range midpoint from the version before, in percent. Set only where pay_changed.
+    data_tests:
+      - unique:
+          column_name: "posting_key || '@' || version"
