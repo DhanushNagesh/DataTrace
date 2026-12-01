@@ -40,3 +40,15 @@ seeds:
         expected_max: numeric
         expected_currency: text
         expected_interval: text
+
+  - name: role_dedup_cases
+    description: >
+      Title pairs from one company that should or should not collapse to one role under the
+      dedup_title macro. Mostly real pairs from open postings; blank company means a constructed
+      edge case. Regression cases, not an accuracy measure.
+    config:
+      column_types:
+        company: text
+        title_a: text
+        title_b: text
+        should_merge: boolean

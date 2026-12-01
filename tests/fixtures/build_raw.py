@@ -102,6 +102,22 @@ def location(rec) -> str:
     return (loc or {}).get("name", "") if isinstance(loc, dict) else loc or ""
 
 
+def pair(runs, source, test) -> tuple[tuple, tuple]:
+    """First two postings on one board, both US and in the latest run, for which test(a, b) is true."""
+    new = runs[-1]
+    for (s, board), recs in sorted(new.items(), key=lambda k: (k[0][0], str(k[0][1]))):
+        if s != source:
+            continue
+        us = [
+            i for i in ids(runs, s, board) if i in recs and US.search(location(recs[i]))
+        ]
+        for n, i in enumerate(us):
+            for j in us[n + 1 :]:
+                if test(recs[i], recs[j]):
+                    return (s, board, i), (s, board, j)
+    raise SystemExit(f"no {source} pair matches a required case")
+
+
 def required(runs) -> dict[str, tuple[str, str, str]]:
     old, new = 0, len(runs) - 1
 
@@ -111,7 +127,29 @@ def required(runs) -> dict[str, tuple[str, str, str]]:
     def case(source, test):
         return (source, *first(runs, source, test))
 
+    # One req listed in two cities, and two genuinely different roles one word apart: dedup_title
+    # must collapse the first and keep the second apart
+    dup = pair(
+        runs,
+        "greenhouse",
+        lambda a, b: (
+            title(a).strip() == title(b).strip() and location(a) != location(b)
+        ),
+    )
+    near = pair(
+        runs,
+        "greenhouse",
+        lambda a, b: (
+            title(b).strip() == "senior " + title(a).strip()
+            or title(a).strip() == "senior " + title(b).strip()
+        ),
+    )
+
     return {
+        "dup_a": dup[0],
+        "dup_b": dup[1],
+        "near_a": near[0],
+        "near_b": near[1],
         "greenhouse_pay": case(
             "greenhouse",
             lambda r, b: (

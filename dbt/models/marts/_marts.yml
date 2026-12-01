@@ -16,6 +16,18 @@ models:
               arguments:
                 to: ref('dim_companies')
                 field: company_key
+      - name: role_key
+        description: >
+          md5(company_key || dedup_title). Postings sharing it are one logical role, usually one req
+          listed per city. See fct_roles.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_roles')
+                field: role_key
+      - name: dedup_title
+        description: Title after the dedup_title macro strips location, remote tags, req IDs and punctuation.
       - name: role_family
         description: >
           Bucketed by the role_family macro: title keywords first, department as a fallback for the
@@ -71,6 +83,42 @@ models:
               arguments:
                 values: [year, month, week, day, hour]
 
+  - name: fct_roles
+    description: >
+      One row per logical role: postings from one company whose titles match exactly after
+      dedup_title. Market counts (role mix, seniority, flow, time to close) are taken at this grain
+      so a req posted in five cities counts once. Open while any posting is open.
+    columns:
+      - name: role_key
+        data_tests: [unique, not_null]
+      - name: company_key
+        data_tests: [not_null]
+      - name: title
+        description: Shortest posting title in the role, which is usually the one without a location.
+        data_tests: [not_null]
+      - name: role_family
+        description: Most common role_family among the role's postings.
+      - name: n_postings
+        description: Postings ever seen under this role, open or closed.
+      - name: n_open_postings
+        description: Postings currently open under is_open_posting.
+      - name: is_active
+        description: >
+          Any posting present in its board's latest run. Ignores the staleness cutoff and is null
+          for RemoteOK-only roles; use is_open for "currently open".
+      - name: is_open
+        description: >
+          Any posting open under is_open_posting, so the role closes when its last posting closes.
+          RemoteOK copies are ignored when the role has a posting from another source, since
+          RemoteOK never reports a close.
+        data_tests: [not_null]
+      - name: days_listed
+        description: From the earliest posting's publish (or first-seen) date to the last time any posting was seen.
+      - name: is_stale
+        description: >
+          days_listed past stale_after_days. Only used to keep roles we never saw close out of
+          time-to-close; a role can be open and stale if a fresh posting shares a title with an old one.
+
   - name: dim_companies
     description: One row per hiring company, keyed on the normalized company name.
     columns:
@@ -117,6 +165,12 @@ models:
     columns:
       - name: open_postings
         data_tests: [not_null]
+      - name: open_roles
+        description: Open roles in fct_roles. A req posted in five cities is five open_postings and one open role.
+        data_tests: [not_null]
+      - name: new_roles_this_week
+        description: Open roles whose earliest posting was published in the last seven days.
+        data_tests: [not_null]
       - name: new_this_week
         description: >
           Open postings the board published in the last seven days. Counts published_at, not
@@ -127,8 +181,9 @@ models:
 
   - name: rpt_role_mix
     description: >
-      One row per role family: share of all open postings, and how much of that family is remote
-      or shows pay. Backs the role mix dashboard section.
+      One row per role family: share of all open roles, and how much of that family is remote
+      or shows pay, all at role grain (fct_roles). postings is the per-posting count. Backs the
+      role mix dashboard section.
     columns:
       - name: role_family
         description: Display label from the role_family_label macro, matching rpt_postings.
@@ -142,8 +197,9 @@ models:
 
   - name: rpt_seniority_mix
     description: >
-      One row per role family and seniority: pct_of_family is a share of that family, not of all
-      postings. Backs the seniority mix dashboard section.
+      One row per role family and seniority, over open roles: pct_of_family is a share of that
+      family's roles, not of all roles. postings is the per-posting count. Backs the seniority mix
+      dashboard section.
     columns:
       - name: role_family
         description: Display label from the role_family_label macro, matching rpt_postings.
@@ -161,8 +217,9 @@ models:
 
   - name: rpt_salary_by_role
     description: >
-      Annualised USD salary midpoints by role family (p25/median/p75), restricted to role families
-      with at least 20 salaried postings. Only describes companies on Ashby, Lever, Rippling and
+      Annualised USD salary midpoints by role family (p25/median/p75), one data point per open
+      role (the median of its postings' pay tiers), restricted to families with at least 20 priced
+      roles. n counts roles, n_postings the postings behind them. Only describes companies on Ashby, Lever, Rippling and
       RemoteOK, since Greenhouse and SmartRecruiters never publish pay. Backs the salary dashboard section.
     columns:
       - name: role_family
@@ -171,7 +228,8 @@ models:
 
   - name: rpt_time_to_close
     description: >
-      Median and p90 days-listed by role family, over closed postings only. Backs the time-to-close
+      Median and p90 days-listed by role family, over closed roles only: a role closes when its last
+      posting does. closed_postings counts the postings in those roles. Backs the time-to-close
       dashboard section.
     columns:
       - name: role_family
@@ -179,8 +237,9 @@ models:
 
   - name: rpt_daily_flow
     description: >
-      One row per day and role family: open postings (stock), opened/closed (flows), and the
-      week-over-week change in stock. Excludes RemoteOK, whose rolling feed has no true open/close
+      One row per day and role family: open roles (stock), opened/closed roles (flows), and the
+      week-over-week change in open roles, with the same counts per posting in open_postings,
+      opened_postings and closed_postings. Excludes RemoteOK, whose rolling feed has no true open/close
       signal. Backs the daily flow dashboard section.
     columns:
       - name: day
