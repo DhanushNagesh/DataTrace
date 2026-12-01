@@ -4,7 +4,6 @@
     "ashby/benchling": 19,
     "greenhouse/affirm": 11,
     "greenhouse/airbnb": 7,
-    "lever/palantir": 17,
     "lever/shieldai": 0,
     "lever/spotify": 3,
     "remoteok": 11,
@@ -12,12 +11,13 @@
     "smartrecruiters/LinkedIn3": 14,
     "smartrecruiters/NBCUniversal3": 3
   },
-  "failed": {},
+  "failed": {
+    "lever/palantir": "HTTPError: 503 Server Error (injected by build_raw.py)"
+  },
   "objects": [
     "tests/fixtures/raw/source=ashby/dt=2026-11-28/run=140001/benchling.jsonl.gz",
     "tests/fixtures/raw/source=greenhouse/dt=2026-11-28/run=140001/affirm.jsonl.gz",
     "tests/fixtures/raw/source=greenhouse/dt=2026-11-28/run=140001/airbnb.jsonl.gz",
-    "tests/fixtures/raw/source=lever/dt=2026-11-28/run=140001/palantir.jsonl.gz",
     "tests/fixtures/raw/source=lever/dt=2026-11-28/run=140001/shieldai.jsonl.gz",
     "tests/fixtures/raw/source=lever/dt=2026-11-28/run=140001/spotify.jsonl.gz",
     "tests/fixtures/raw/source=remoteok/dt=2026-11-28/run=140001/remoteok.jsonl.gz",

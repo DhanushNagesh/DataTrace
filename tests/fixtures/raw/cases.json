@@ -9,5 +9,7 @@
   "non_us": "greenhouse:affirm:8011718003",
   "multi_location": "rippling:rippling:d30dec92-696f-4c62-96eb-ef080848a720",
   "closed": "greenhouse:affirm:7994549003",
-  "opened": "greenhouse:affirm:8075412003"
+  "opened": "greenhouse:affirm:8075412003",
+  "pay_change": "ashby:benchling:3309acf5-0fc2-43ee-a3da-242faa81f7e4",
+  "failed_board": "lever:palantir:71ed917e-850a-484b-9454-fa66bdf24540"
 }

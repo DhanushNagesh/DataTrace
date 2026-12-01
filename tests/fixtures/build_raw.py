@@ -7,8 +7,10 @@
 made with `aws s3 cp --recursive` works too; its manifests still name s3:// objects, which are
 mapped back under --src.
 
-Payloads are copied untouched. Which postings are kept is deterministic (md5 of the posting id),
-so rerunning against the same two runs rewrites identical files.
+Payloads are copied untouched except for two deliberate edits to the later run (see inject):
+one posting's pay range is raised and one board is recorded as failed. Which postings are kept
+is deterministic (md5 of the posting id), so rerunning against the same two runs rewrites
+identical files.
 """
 
 import argparse
@@ -26,6 +28,9 @@ OUT = Path("tests/fixtures/raw")
 PER_SOURCE = 20
 MIN_PER_BOARD = 3
 FILL_BOARDS = 2
+# Recorded as failed in the later run, with its postings removed: an outage, not a close
+FAILED_BOARD = ("lever", "palantir")
+PAY_BUMP = 5000
 
 ID_FIELD = {"rippling": "uuid"}
 # Rough stand-ins for is_us_location, only to steer which postings get picked. dbt decides
@@ -118,6 +123,14 @@ def pair(runs, source, test) -> tuple[tuple, tuple]:
     raise SystemExit(f"no {source} pair matches a required case")
 
 
+def salary(rec) -> tuple | None:
+    if rec["source"] != "ashby":
+        return None
+    comps = (rec["payload"].get("compensation") or {}).get("summaryComponents") or []
+    pay = [c for c in comps if c.get("compensationType") == "Salary"]
+    return (pay[0].get("minValue"), pay[0].get("maxValue")) if pay else None
+
+
 def required(runs) -> dict[str, tuple[str, str, str]]:
     old, new = 0, len(runs) - 1
 
@@ -193,6 +206,24 @@ def required(runs) -> dict[str, tuple[str, str, str]]:
             "greenhouse",
             lambda r, b: r[new] and not r[old] and US.search(location(r[new])),
         ),
+        # Priced the same in both runs and otherwise unchanged; inject raises run 2's range
+        "pay_change": case(
+            "ashby",
+            lambda r, b: (
+                us_in_both(r)
+                and salary(r[old]) is not None
+                and None not in salary(r[old])
+                and salary(r[old]) == salary(r[new])
+                and title(r[old]) == title(r[new])
+                and location(r[old]) == location(r[new])
+            ),
+        ),
+        "failed_board": case(
+            FAILED_BOARD[0],
+            # location() can't read Lever's categories.location; check_fixture.py
+            # fails if this pick isn't a US posting
+            lambda r, b: b == FAILED_BOARD[1] and r[old] and r[new],
+        ),
     }
 
 
@@ -232,6 +263,37 @@ def sample(runs) -> tuple[set, dict]:
     return picked, cases
 
 
+def inject(runs, manifests, cases) -> None:
+    """The two changes real runs rarely provide on cue: a posting whose pay is edited between
+    runs, and a board that fails in the later run. Every Salary component is bumped, so the
+    payload stays self-consistent apart from its prose summary."""
+    new = len(runs) - 1
+    source, board, i = cases["pay_change"]
+    rec = runs[new][(source, board)][i] = json.loads(
+        json.dumps(runs[new][(source, board)][i])
+    )
+
+    def bump(node):
+        if isinstance(node, dict):
+            if node.get("compensationType") == "Salary":
+                for k in ("minValue", "maxValue"):
+                    if node.get(k) is not None:
+                        node[k] += PAY_BUMP
+            for v in node.values():
+                bump(v)
+        elif isinstance(node, list):
+            for v in node:
+                bump(v)
+
+    bump(rec["payload"])
+    runs[new].pop(FAILED_BOARD, None)
+    for m in manifests:
+        m["failed"] = {}
+    manifests[new]["failed"] = {
+        "/".join(FAILED_BOARD): "HTTPError: 503 Server Error (injected by build_raw.py)"
+    }
+
+
 def write(runs, manifests, picked, cases) -> None:
     shutil.rmtree(OUT, ignore_errors=True)
     for manifest, recs in zip(manifests, runs):
@@ -267,7 +329,13 @@ def write(runs, manifests, picked, cases) -> None:
         mpath.parent.mkdir(parents=True, exist_ok=True)
         mpath.write_text(
             json.dumps(
-                {"run_ts": ts, "ok": ok, "failed": {}, "objects": objects}, indent=2
+                {
+                    "run_ts": ts,
+                    "ok": ok,
+                    "failed": manifest["failed"],
+                    "objects": objects,
+                },
+                indent=2,
             )
             + "\n"
         )
@@ -288,6 +356,7 @@ def main() -> None:
     loaded = [read_run(store, args.src, run) for run in args.runs]
     manifests, runs = [m for m, _ in loaded], [r for _, r in loaded]
     picked, cases = sample(runs)
+    inject(runs, manifests, cases)
     write(runs, manifests, picked, cases)
 
     by_source = defaultdict(int)
