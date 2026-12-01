@@ -1,0 +1,60 @@
+company,title_a,title_b,should_merge
+Notion,"Mid-Market Solutions Consultant, New York","Mid-Market Solutions Consultant, San Francisco",true
+Notion,"Business Development Representative, New York","Business Development Representative, San Francisco",true
+Cursor,Sales Development Representative - New York,Sales Development Representative - San Francisco,true
+Cursor,"Account Executive, Geo Enterprise - New York","Account Executive, Geo Enterprise - San Francisco",true
+OpenAI,Forward Deployed Software Engineer - NYC,Forward Deployed Software Engineer - SF,true
+OpenAI,"Forward Deployed Engineer (FDE), Healthcare - NYC","Forward Deployed Engineer (FDE), Healthcare - Seattle",true
+OpenAI,"Forward Deployed Engineer (FDE), Legal-NYC","Forward Deployed Engineer (FDE), Legal-SF",true
+OpenAI,"Customer Success Manager, Ads Solutions (New York City)","Customer Success Manager, Ads Solutions (San Francisco)",true
+OpenAI,"AI Support Engineer, Government - San Francisco, CA","AI Support Engineer, Government - Washington, D.C.",true
+OpenAI,"Technical Deployment Lead, Semiconductors- SF","Technical Deployment Lead, Semiconductors - Texas",true
+Harvey,"Senior Software Engineer, Backend","Senior Software Engineer, Backend - NYC",true
+Harvey,"Staff Software Engineer, Full Stack","Staff Software Engineer, Full Stack - NYC",true
+Harvey,Mid-Market Customer Success Manager,Mid-Market Customer Success Manager (Chicago),true
+LinkedIn,Senior AI Engineer,Senior AI Engineer (NYC),true
+LinkedIn,Staff AI Engineer,Staff AI Engineer (NY),true
+Supabase,Developer Relations Engineer,"Developer Relations Engineer (New York, NY)",true
+Toast,"Territory Account Executive , SMB - Austin, TX","Territory Account Executive , SMB - Pittsburgh, PA",true
+Toast,"Flex Territory Account Executive, SMB - Denver, CO","Flex Territory Account Executive, SMB - Salt Lake City, UT",true
+Lucid Motors,"Mobile Service Technician - Chicago, IL","Mobile Service Technician, San Diego",true
+Instacart,Sales Associate - New York,Sales Associate - San Francisco/Los Angeles,true
+Okta,Strategic Account Executive,"Strategic Account Executive, North Carolina",true
+Scale AI,"Engagement Manager (Hawaii), Public Sector","Engagement Manager, Public Sector",true
+Shield AI,"Senior Electrical Engineer, Hardware Test (R5099)","Senior Electrical Engineer, Hardware Test (R5154)",true
+Shield AI,Associate Systems Administrator (R5698),Associate Systems Administrator (R5873),true
+Databricks,"Staff Software Engineer, Foundation Model Inference",Staff Software Engineer- Foundation Model Inference,true
+LinkedIn,Sr. Staff Software Engineer - Systems Infrastructure,"Sr. Staff Software Engineer, Systems Infrastructure",true
+LinkedIn,Sales Strategy and Operations Associate,Sales Strategy & Operations Associate,true
+Rippling,Account Manager SMB,Account Manager- SMB,true
+Harvey,"Account Executive, Mid Market","Account Executive, Mid-Market",true
+NBCUniversal,Sr Software Engineer,Sr. Software Engineer,true
+,Senior Product Manager (Remote),"Senior Product Manager - Remote, US",true
+,Remote - Senior Product Manager,[Remote] Senior Product Manager,true
+,"Software Engineer, Platform (Remote - United States)","Software Engineer, Platform - Hybrid based in SF",true
+,Software Engineer - JR104233,Software Engineer (Req #20981),true
+Relativity Space,Hardware Development Engineer I,Hardware Development Engineer II,false
+Relativity Space,Quality Engineer II,Senior Quality Engineer,false
+Relativity Space,Senior Mechanical Engineer,Senior Avionics Mechanical Engineer,false
+Harvey,"Senior Software Engineer, Frontend","Senior Software Engineer, Security",false
+Robinhood,Software Engineering Intern - iOS (Summer 2027),Software Engineering Intern - Web (Summer 2027),false
+OpenAI,"Android Engineer, Applied Foundations","iOS Engineer, Applied Foundations",false
+Anthropic,"Staff+ Software Engineer, Platform","Staff+ Software Engineer, Platform Ecosystem",false
+Stripe,"Staff Product Manager, Connect","Staff Product Manager, Payments",false
+Duolingo,"Senior Product Manager, Growth","Senior Product Manager, Notifications",false
+ServiceNow,"Principal Inbound Product Manager, CRM Voice AI","Senior Inbound Product Manager, CRM Voice AI",false
+Stripe,"Security Engineer, Bridge","Software Engineer, Bridge",false
+Jane Street,Data Engineer,Software Engineer,false
+Twilio,Software Engineer L2,Staff Software Engineer,false
+Shield AI,Senior Staff Engineer Advanced Manufacturing,Staff Engineer Advanced Manufacturing,false
+OpenAI,"Software Engineer, Compute Foundations","Software Engineer, Compute Foundations Systems",false
+,Software Engineer II,Software Engineer III,false
+,"Software Engineer, Backend","Software Engineer, Frontend",false
+,Product Manager,Senior Product Manager,false
+,"Account Executive, US Government",Account Executive,false
+,Account Executive - US West,Account Executive - US East,false
+,Account Executive - South Texas,Account Executive - Texas,false
+,Data Analyst Intern (Summer 2027),Data Analyst Intern (Summer 2026),false
+,Remote Sensing Engineer,Engineer,false
+,Engineer (ME),Engineer (EE),false
+,Staff+ Software Engineer,Staff Software Engineer,false
