@@ -21,6 +21,13 @@ create table if not exists raw.loaded_runs (
     records integer not null,
     loaded_at timestamptz not null default now()
 );
+-- Each board's outcome in the run, straight from the manifest: {"source/board": postings} and
+-- {"source/board": error}. A failed board has no rows in job_postings, so this is the only
+-- place a failure is recorded. Null for runs loaded before the columns existed until
+-- backfill_board_outcomes fills them.
+alter table raw.loaded_runs
+    add column if not exists boards_ok jsonb,
+    add column if not exists boards_failed jsonb;
 
 create table if not exists raw.job_postings (
     source text not null,
@@ -117,17 +124,53 @@ def load_run(conn, store, manifest_key: str) -> int:
                 copy.write_row(row)
                 count += 1
         cur.execute(
-            "insert into raw.loaded_runs (manifest_key, run_ts, records) values (%s, %s, %s)",
-            (manifest_key, manifest["run_ts"], count),
+            "insert into raw.loaded_runs"
+            " (manifest_key, run_ts, records, boards_ok, boards_failed)"
+            " values (%s, %s, %s, %s, %s)",
+            (
+                manifest_key,
+                manifest["run_ts"],
+                count,
+                Jsonb(manifest.get("ok", {})),
+                Jsonb(manifest.get("failed", {})),
+            ),
         )
     return count
+
+
+def backfill_board_outcomes(conn, store, manifests: list[str]) -> int:
+    """Fills boards_ok/boards_failed for runs loaded before those columns existed."""
+    missing = [
+        r[0]
+        for r in conn.execute(
+            "select manifest_key from raw.loaded_runs where boards_ok is null"
+        )
+        if r[0] in manifests
+    ]
+    for manifest_key in missing:
+        manifest = json.loads(store.read(manifest_key))
+        conn.execute(
+            "update raw.loaded_runs set boards_ok = %s, boards_failed = %s"
+            " where manifest_key = %s",
+            (
+                Jsonb(manifest.get("ok", {})),
+                Jsonb(manifest.get("failed", {})),
+                manifest_key,
+            ),
+        )
+    conn.commit()
+    return len(missing)
 
 
 def load(conn, store) -> dict:
     conn.execute(DDL)
     conn.commit()
+    manifests = store.manifests()
+    filled = backfill_board_outcomes(conn, store, manifests)
+    if filled:
+        log.info("filled board outcomes for %d earlier runs", filled)
     loaded = {r[0] for r in conn.execute("select manifest_key from raw.loaded_runs")}
-    pending = [m for m in store.manifests() if m not in loaded]
+    pending = [m for m in manifests if m not in loaded]
     summary = {"runs": 0, "records": 0}
     for manifest_key in pending:
         count = load_run(conn, store, manifest_key)

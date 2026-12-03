@@ -3,17 +3,16 @@
 with postings as (
     select
         f.*,
-        c.company_name,
-        (f.salary_min + coalesce(f.salary_max, f.salary_min)) / 2
-            * case f.salary_interval
-                when 'year' then 1
-                when 'month' then 12
-                when 'week' then 52
-                when 'day' then 260
-                when 'hour' then 2080
-            end as annual_mid
+        c.company_name
     from {{ ref('fct_job_postings') }} f
     join {{ ref('dim_companies') }} c using (company_key)
+),
+
+pay_updates as (
+    select posting_key, max(valid_from) as pay_changed_at
+    from {{ ref('rpt_posting_history') }}
+    where pay_changed
+    group by posting_key
 )
 
 select
@@ -33,11 +32,10 @@ select
     end as work_mode,
     location,
     department,
-    -- Same 15k-1M band as analyses: outside it the interval is mislabelled, e.g. annual tagged monthly
-    case
-        when salary_currency = 'USD' and salary_min > 0 and annual_mid between 15000 and 1000000
-            then round(annual_mid)
-    end as salary_annual_mid_usd,
+    {{ annual_pay_usd('salary_min', 'salary_max', 'salary_currency', 'salary_interval') }}
+        as salary_annual_mid_usd,
+    -- The latest run whose pay range differs from the run before it, by rpt_posting_history's rule
+    pay_changed_at,
     url,
     published_at,
     first_seen_at,
@@ -47,3 +45,4 @@ select
     round(days_listed::numeric, 1) as days_listed,
     (select max(observed_at) from {{ ref('stg_board_runs') }}) as data_as_of
 from postings
+left join pay_updates using (posting_key)

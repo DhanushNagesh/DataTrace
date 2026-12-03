@@ -50,6 +50,19 @@ def checks(conn) -> list[tuple[str, bool]]:
         posting(conn, c) for c in ("dup_a", "dup_b", "near_a", "near_b")
     )
     stats = conn.execute("select * from marts.rpt_stats").fetchall()
+    failed = posting(conn, "failed_board")
+    versions = conn.execute(
+        "select * from intermediate.int_posting_versions where posting_key = %s"
+        " order by version",
+        (CASES["pay_change"],),
+    ).fetchall()
+    changes = one("select * from marts.rpt_posting_changes where role_family = 'All'")
+    runs = conn.execute(
+        "select * from marts.rpt_pipeline_health order by run_ts"
+    ).fetchall()
+    board = one(
+        "select * from marts.rpt_board_health where board_name = 'lever/palantir'"
+    )
     raw_vs_staging = one(
         """
         select (select count(distinct (source, board, payload->>'id')) from raw.job_postings
@@ -128,6 +141,66 @@ def checks(conn) -> list[tuple[str, bool]]:
         (
             "fewer open roles than open postings",
             len(stats) == 1 and 0 < stats[0]["open_roles"] < stats[0]["open_postings"],
+        ),
+        (
+            "pay edit is two versions that meet at run 2",
+            [
+                (
+                    v["salary_min"],
+                    v["salary_max"],
+                    str(v["valid_from"].date()),
+                    v["is_current"],
+                )
+                for v in versions
+            ]
+            == [
+                (133280, 180320, "2026-11-16", False),
+                (138280, 185320, "2026-11-28", True),
+            ]
+            and versions[0]["valid_to"] == versions[1]["valid_from"],
+        ),
+        # Seven Greenhouse postings go null -> range between the runs (pay_transparency started);
+        # only the real edit may count
+        (
+            "only the real pay edit counts as a pay change, as a raise",
+            changes["pay_changes"] == 1 and changes["pct_pay_changes_up"] == 100,
+        ),
+        ("a location-only edit is not a title change", changes["title_changed"] == 0),
+        (
+            "only the pay edit gets pay_changed_at, dated run 2",
+            [
+                (r["posting_key"], str(r["pay_changed_at"].date()))
+                for r in conn.execute(
+                    "select posting_key, pay_changed_at from marts.rpt_postings"
+                    " where pay_changed_at is not null"
+                ).fetchall()
+            ]
+            == [(CASES["pay_change"], "2026-11-28")],
+        ),
+        (
+            "Benchling's reposted Data Engineer counts as a repost",
+            changes["reposts"] >= 1,
+        ),
+        (
+            "run 2 is partial with exactly the failed board named",
+            [(str(r["run_ts"].date()), r["status"], r["failed_boards"]) for r in runs]
+            == [
+                ("2026-11-16", "ok", []),
+                ("2026-11-28", "partial", ["lever/palantir"]),
+            ],
+        ),
+        (
+            "failed board shows one failure since its last success in run 1",
+            board is not None
+            and board["status"] == "failing"
+            and board["consecutive_failures"] == 1
+            and str(board["last_success_at"].date()) == "2026-11-16",
+        ),
+        (
+            "a board outage does not close its postings",
+            failed is not None
+            and failed["is_active"] is True
+            and board["open_postings"] > 0,
         ),
         (
             "daily flow records the close",

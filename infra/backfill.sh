@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Rebuilds intermediate.int_postings_seen and the marts on it from all of raw.job_postings, in
-# several dbt Lambda invokes. This is the prod equivalent of
+# Rebuilds an incremental model built straight from raw (int_postings_seen by default, or
+# MODEL=int_posting_versions) and the marts on it from all of raw.job_postings, in several dbt
+# Lambda invokes. This is the prod equivalent of
 #   dbt build --full-refresh --select int_postings_seen+
 # which stopped fitting in Lambda's 900s once raw passed ~35 days (805s on Oct 22 2026).
 # Needed after changing a staging macro such as is_us_location, so history is reclassified.
@@ -8,6 +9,7 @@
 #   infra/dbt.sh '{"command":["parse"]}'             # deploy the current dbt project first
 #   infra/backfill.sh 2026-09-27 2026-10-07 2026-10-17 2026-10-27
 #   infra/backfill.sh --resume 2026-10-17 2026-10-27  # after a failed chunk: no full refresh
+#   MODEL=int_posting_versions infra/backfill.sh 2026-09-24 2026-10-01 ...
 #
 # Each date is an upper bound on loaded_at (UTC) for one chunk, passed as the backfill_until var.
 # The first chunk recreates the table; later ones merge into it like a normal incremental run;
@@ -27,6 +29,11 @@ export AWS_PROFILE="${AWS_PROFILE:-datatrace}"
 export AWS_REGION="${AWS_REGION:-us-east-2}"
 
 FUNCTION=datatrace-dbt
+MODEL="${MODEL:-int_postings_seen}"
+case "$MODEL" in
+  int_postings_seen | int_posting_versions) ;;
+  *) echo "MODEL must be a model that reads backfill_until: $MODEL" >&2; exit 1 ;;
+esac
 resume=false
 if [ "${1-}" = "--resume" ]; then
   resume=true
@@ -70,7 +77,7 @@ done
 refresh=()
 $resume || refresh=('"--full-refresh",')
 for until in "$@"; do
-  run "[\"run\",${refresh[*]-}\"--select\",\"int_postings_seen\",\"--vars\",\"{backfill_until: '$until'}\"]"
+  run "[\"run\",${refresh[*]-}\"--select\",\"$MODEL\",\"--vars\",\"{backfill_until: '$until'}\"]"
   refresh=()
 done
-run '["build","--select","int_postings_seen+"]'
+run "[\"build\",\"--select\",\"$MODEL+\"]"

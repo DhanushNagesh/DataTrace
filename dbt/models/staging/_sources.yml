@@ -4,9 +4,18 @@ sources:
   - name: raw
     schema: raw
     description: Append-only landing tables written by datatrace-load. One row per posting per ingest run.
+    # Daily runs, so anything past a day and change means a run was missed. Checked by
+    # `dbt source freshness` locally and in CI, not in prod: the dbt Lambda doesn't allow the
+    # `source` command, and rpt_board_health plus assert_no_stale_boards cover the per-board case.
+    config:
+      loaded_at_field: loaded_at
+      freshness:
+        warn_after: {count: 26, period: hour}
+        error_after: {count: 50, period: hour}
     tables:
       - name: job_postings
         columns:
           - name: payload
             description: Posting exactly as the source API returned it.
       - name: loaded_runs
+        description: One row per loaded ingest run, with each board's outcome from the run manifest.

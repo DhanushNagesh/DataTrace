@@ -249,3 +249,59 @@ models:
     data_tests:
       - unique:
           column_name: "day || '@' || role_family"
+
+  - name: rpt_posting_changes
+    description: >
+      Per role family plus an 'All' row: share of postings whose title or pay range changed after
+      they were first seen, direction and size of pay changes, days from posting to first change,
+      and reposts (a closed role reopening under a new posting id within 30 days).
+    columns:
+      - name: role_family
+        data_tests: [unique, not_null]
+
+  - name: rpt_pipeline_health
+    description: >
+      One row per ingest run in the 30 days up to the latest: boards attempted, succeeded, empty
+      and failed (with names), and raw postings loaded. Read from the run manifests in
+      raw.loaded_runs, so a failed board is counted rather than inferred from missing rows.
+    columns:
+      - name: run_ts
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ok, partial, failed, unknown]
+
+  - name: rpt_board_health
+    description: >
+      One row per board any run has attempted: last attempt, last success, consecutive failures
+      since then, latest error, and open postings. status is ok, failing, stale (at least
+      var stale_board_failures failures in a row) or not_attempted (dropped from the config).
+    columns:
+      - name: board_name
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ok, failing, stale, not_attempted]
+
+  - name: rpt_posting_history
+    description: >
+      Every version of every posting in fct_job_postings (one row per posting and version, from
+      int_posting_versions) with flags for what changed from the version before. The one place a
+      title or pay change is defined; rpt_posting_changes and rpt_postings.pay_changed_at read it.
+      Backs GET /postings/{posting_key}/history.
+    columns:
+      - name: posting_key
+        data_tests: [not_null]
+      - name: version
+        data_tests: [not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: pay_change_pct
+        description: Change in the pay range midpoint from the version before, in percent. Set only where pay_changed.
+    data_tests:
+      - unique:
+          column_name: "posting_key || '@' || version"

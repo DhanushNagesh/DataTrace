@@ -25,6 +25,7 @@ API_NAME=datatrace-api
 ROUTES=(
   "GET /stats" "GET /postings"
   "GET /role-mix" "GET /seniority-mix" "GET /salary-by-role" "GET /time-to-close" "GET /daily-flow"
+  "GET /status" "GET /postings/{posting_key}/history"
 )
 ENV="Variables={DB_HOST=$(rds_endpoint),DB_USER=api_reader}"
 
@@ -71,15 +72,16 @@ done
 aws apigatewayv2 get-stage --api-id "$API_ID" --stage-name '$default' >/dev/null 2>&1 ||
   aws apigatewayv2 create-stage --api-id "$API_ID" --stage-name '$default' --auto-deploy >/dev/null
 #
-# /postings is the only route that touches a table rather than a pre-aggregated mart, and the
-# only one a caller can vary with query params, so it gets a tighter cap of its own. The
+# /postings and the history route are the two a caller can vary (query params, any posting key),
+# so a scraper walking them is the realistic flood. They get a tighter cap of their own. The
 # account's Lambda concurrency limit is 10 across every function, so an API flood competes with
-# the daily pipeline for slots; holding this route down keeps a scraper from starving ingest.
+# the daily pipeline for slots; holding these routes down keeps a scraper from starving ingest.
 #
 # Route settings go in as JSON: the shorthand parser splits on '/', which a route key contains.
 aws apigatewayv2 update-stage --api-id "$API_ID" --stage-name '$default' --auto-deploy \
   --default-route-settings 'ThrottlingRateLimit=2,ThrottlingBurstLimit=10' \
-  --route-settings '{"GET /postings": {"ThrottlingRateLimit": 1, "ThrottlingBurstLimit": 5}}' \
+  --route-settings '{"GET /postings": {"ThrottlingRateLimit": 1, "ThrottlingBurstLimit": 5},
+    "GET /postings/{posting_key}/history": {"ThrottlingRateLimit": 1, "ThrottlingBurstLimit": 5}}' \
   >/dev/null
 
 # Lambda only accepts calls from this API; the statement id makes the grant idempotent

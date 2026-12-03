@@ -37,6 +37,27 @@ def test_load_is_idempotent(conn, tmp_path):
     assert conn.execute("select count(*) from raw.job_postings").fetchone()[0] == 2
 
 
+def test_board_outcomes_recorded_and_backfilled(conn, tmp_path):
+    write_run(tmp_path, "080000", [{"id": 1}])
+    manifest = tmp_path / "_manifests/dt=2026-09-17/run=080000.json"
+    body = json.loads(manifest.read_text())
+    body |= {"ok": {"greenhouse/acme": 1}, "failed": {"lever/gone": "HTTP 404"}}
+    manifest.write_text(json.dumps(body))
+    store = load.LocalStore(tmp_path)
+    load.load(conn, store)
+    row = "select boards_ok, boards_failed from raw.loaded_runs"
+    assert conn.execute(row).fetchone() == (
+        {"greenhouse/acme": 1},
+        {"lever/gone": "HTTP 404"},
+    )
+
+    # A run loaded before the columns existed gets them from its manifest on the next load
+    conn.execute("update raw.loaded_runs set boards_ok = null, boards_failed = null")
+    conn.commit()
+    assert load.load(conn, store) == {"runs": 0, "records": 0}
+    assert conn.execute(row).fetchone()[1] == {"lever/gone": "HTTP 404"}
+
+
 def test_unicode_line_separator_stays_in_one_record(conn, tmp_path):
     write_run(tmp_path, "080000", [{"id": 1, "content": "a b"}])
     load.load(conn, load.LocalStore(tmp_path))

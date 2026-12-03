@@ -8,18 +8,37 @@ routes it has configured; an unknown path here reaches the handler and gets its 
 is the same answer.
 """
 
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 from datatrace import api
+
+# "GET /postings/{posting_key}/history" -> a regex with one named group per path parameter. A
+# parameter matches one path segment, as Gateway's {name} does.
+TEMPLATES = [
+    (key, re.compile(re.sub(r"\\{(\w+)\\}", r"(?P<\1>[^/]+)", re.escape(key)) + "$"))
+    for key in api.ROUTES
+    if "{" in key
+]
+
+
+def resolve(method: str, path: str) -> tuple[str, dict | None]:
+    for key, pattern in TEMPLATES:
+        m = pattern.match(f"{method} {path}")
+        if m:
+            return key, {k: unquote(v) for k, v in m.groupdict().items()}
+    return f"{method} {path}", None
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
+        route_key, path_params = resolve("GET", url.path)
         event = {
-            "routeKey": f"GET {url.path}",
+            "routeKey": route_key,
+            "pathParameters": path_params,
             # v2 events join repeated keys with commas; the API never takes repeated keys
             "queryStringParameters": dict(parse_qsl(url.query)) or None,
         }

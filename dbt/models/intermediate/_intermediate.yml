@@ -10,3 +10,16 @@ models:
         data_tests: [not_null]
       - name: last_seen_at
         data_tests: [not_null]
+
+  - name: int_posting_versions
+    description: >
+      One row per contiguous version of a posting's title, location and pay range, rebuilt from
+      raw observations. valid_to of version n is valid_from of version n+1; the current version
+      has no valid_to. Tests in dbt/tests/assert_posting_versions_*.sql.
+    columns:
+      - name: posting_key
+        data_tests: [not_null]
+      - name: valid_from
+        data_tests: [not_null]
+      - name: is_current
+        data_tests: [not_null]
